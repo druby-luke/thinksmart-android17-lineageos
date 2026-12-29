@@ -13,6 +13,10 @@
         android:title="@string/kiosk_grant_title"
         android:summary="@string/kiosk_grant_summary" />
     <Preference
+        android:key="kiosk_owner"
+        android:title="@string/kiosk_owner_title"
+        android:summary="@string/kiosk_owner_summary" />
+    <Preference
         android:key="kiosk_info"
         android:title="@string/kiosk_info_title"
         android:summary="@string/kiosk_info_summary"

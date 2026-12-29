@@ -73,6 +73,16 @@
     <string name="kiosk_grant_busy">One moment…</string>
     <string name="kiosk_grant_done">Done. Everything is allowed.</string>
     <string name="kiosk_grant_failed">Not everything worked: %1$s</string>
+    <string name="kiosk_owner_title">Let the app manage this device</string>
+    <string name="kiosk_owner_summary">Optional. For a device that is only a kiosk.</string>
+    <string name="kiosk_owner_ask_title">Let Kiosk Satellite manage this device?</string>
+    <string name="kiosk_owner_ask_text">The app can then lock the screen to itself and update without asking.\n\nYou can undo this only by erasing the whole device: all apps, settings and files are then gone.</string>
+    <string name="kiosk_owner_confirm">Let it manage</string>
+    <string name="kiosk_owner_done">Kiosk Satellite manages this device</string>
+    <string name="kiosk_owner_other">Another app already manages this device.</string>
+    <string name="kiosk_owner_accounts">Not possible while there are accounts on this device. Remove them first.</string>
+    <string name="kiosk_owner_users">Not possible while there is more than one user on this device.</string>
+    <string name="kiosk_owner_failed">Android refused this. Nothing has changed.</string>
     <string name="kiosk_info_title">Good to know</string>
     <string name="kiosk_info_summary">You can take each permission away again in the settings of the app. Kiosk Satellite is made by jxlarrea and is not part of this system.</string>
 </resources>

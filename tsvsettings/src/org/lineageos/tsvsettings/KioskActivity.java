@@ -36,6 +36,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         private Preference mApp;
         private Preference mInstall;
         private Preference mGrant;
+        private Preference mOwner;
         private boolean mBusy;
 
         @Override
@@ -52,6 +53,11 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             mInstall = findPreference("kiosk_install");
             mInstall.setOnPreferenceClickListener(p -> {
                 install();
+                return true;
+            });
+            mOwner = findPreference("kiosk_owner");
+            mOwner.setOnPreferenceClickListener(p -> {
+                askOwner();
                 return true;
             });
             mGrant = findPreference("kiosk_grant");
@@ -77,6 +83,37 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             mInstall.setVisible(info == null || mBusy);
             mInstall.setEnabled(!mBusy);
             mGrant.setEnabled(official && !mBusy);
+            boolean owner = official && KioskOwner.isOwner(requireContext());
+            mOwner.setEnabled(official && !owner && !mBusy);
+            if (owner) mOwner.setSummary(R.string.kiosk_owner_done);
+        }
+
+        private void askOwner() {
+            int obstacle = KioskOwner.obstacle(requireContext());
+            if (obstacle != 0) {
+                mOwner.setSummary(obstacle);
+                return;
+            }
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.kiosk_owner_ask_title)
+                    .setMessage(R.string.kiosk_owner_ask_text)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.kiosk_owner_confirm, (d, w) -> makeOwner())
+                    .show();
+        }
+
+        private void makeOwner() {
+            if (mBusy) return;
+            busy(true);
+            mOwner.setSummary(R.string.kiosk_grant_busy);
+            Context app = requireContext().getApplicationContext();
+            new Thread(() -> {
+                boolean done = KioskOwner.set(app);
+                ui(() -> {
+                    busy(false);
+                    if (!done) mOwner.setSummary(R.string.kiosk_owner_failed);
+                });
+            }, "kiosk-owner").start();
         }
 
         private void busy(boolean on) {

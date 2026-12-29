@@ -53,6 +53,16 @@
     <string name="kiosk_grant_busy">Een moment…</string>
     <string name="kiosk_grant_done">Klaar. Alles is toegestaan.</string>
     <string name="kiosk_grant_failed">Niet alles is gelukt: %1$s</string>
+    <string name="kiosk_owner_title">De app dit apparaat laten beheren</string>
+    <string name="kiosk_owner_summary">Niet verplicht. Voor een apparaat dat alleen een kiosk is.</string>
+    <string name="kiosk_owner_ask_title">Kiosk Satellite dit apparaat laten beheren?</string>
+    <string name="kiosk_owner_ask_text">De app kan dan het scherm op zichzelf vastzetten en zonder vragen bijwerken.\n\nJe kunt dit alleen ongedaan maken door het hele apparaat te wissen: alle apps, instellingen en bestanden zijn dan weg.</string>
+    <string name="kiosk_owner_confirm">Laten beheren</string>
+    <string name="kiosk_owner_done">Kiosk Satellite beheert dit apparaat</string>
+    <string name="kiosk_owner_other">Een andere app beheert dit apparaat al.</string>
+    <string name="kiosk_owner_accounts">Niet mogelijk zolang er accounts op dit apparaat staan. Verwijder die eerst.</string>
+    <string name="kiosk_owner_users">Niet mogelijk zolang er meer dan één gebruiker op dit apparaat is.</string>
+    <string name="kiosk_owner_failed">Android heeft dit geweigerd. Er is niets veranderd.</string>
     <string name="kiosk_info_title">Goed om te weten</string>
     <string name="kiosk_info_summary">Je kunt elke toestemming weer intrekken in de instellingen van de app. Kiosk Satellite is gemaakt door jxlarrea en hoort niet bij dit systeem.</string>
 </resources>

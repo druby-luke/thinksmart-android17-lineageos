@@ -1,4 +1,5 @@
 persist.sys.tsv.    u:object_r:tsv_buttons_prop:s0
+sys.tsv.    u:object_r:tsv_buttons_prop:s0
 # Kiosk Satellite reads these at its first start (device.mk); build_prop is readable by every domain
 ro.kiosk_satellite.legacy_renderer    u:object_r:build_prop:s0 exact int
 ro.kiosk_satellite.rom.version    u:object_r:build_prop:s0 exact string
