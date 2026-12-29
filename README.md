@@ -78,6 +78,9 @@ adb shell setprop persist.sys.tsv.usb_host 1   # 0 returns to device mode
 - Tested: a low-speed keyboard, a full-speed mouse, an RTL8153 gigabit adapter with a built-in hub
   (DHCP and ping, throughput not measured) and a TP-Link 7-port hub. A mouse behind the TP-Link hub
   failed to enumerate (errors -32 and -71); the cause is unknown.
+- Ethernet drivers: Realtek RTL815x, ASIX AX88xxx and AQC111 (5 GbE), Microchip LAN78xx/LAN75xx/LAN95xx,
+  CDC ECM/NCM/EEM, Android phone tethering (RNDIS) and several older chips. The port is USB 2.0, so
+  adapters stay well below their rated speed. Only the RTL8153 has been tried.
 - USB audio, cameras, Wi-Fi, Bluetooth and mobile data adapters are not set up.
 
 ## Contents and requirements
