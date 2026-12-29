@@ -25,6 +25,7 @@ public class BootReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
         UpdateActivity.deleteCopy();
+        KioskInstaller.cleanUp(context);
         ContentResolver cr = context.getContentResolver();
         if (Settings.Global.getInt(cr, MARKER, 0) == 1) return;
         Settings.Global.putFloat(cr, Settings.Global.WINDOW_ANIMATION_SCALE, 0f);

@@ -4,6 +4,7 @@
     android:sharedUserId="android.uid.system">
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Sent by the system (frameworks/base patch 0007); no other app may send it. -->
     <protected-broadcast android:name="me.jxl.kiosk_satellite.rom.PRIVACY_STATE_CHANGED" />

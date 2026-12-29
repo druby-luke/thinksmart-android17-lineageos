@@ -34,6 +34,17 @@
     <string name="kiosk_app_title">Geïnstalleerde app</string>
     <string name="kiosk_app_missing">Niet geïnstalleerd. Installeer eerst de officiële app.</string>
     <string name="kiosk_app_unofficial">Dit is niet de officiële app. Die krijgt hier geen toestemmingen.</string>
+    <string name="kiosk_install_title">De officiële app installeren</string>
+    <string name="kiosk_install_summary">Haalt de nieuwste versie op bij de maker, ongeveer 120 MB</string>
+    <string name="kiosk_install_progress">Downloaden: %1$d%%</string>
+    <string name="kiosk_install_installing">Controleren en installeren…</string>
+    <string name="kiosk_install_no_network">Het downloaden is niet gelukt. Controleer het netwerk en probeer het opnieuw.</string>
+    <string name="kiosk_install_no_ssl">Geen veilige verbinding. Controleer de datum, de tijd en het netwerk, en probeer het opnieuw.</string>
+    <string name="kiosk_install_not_found">Geen geschikte versie gevonden bij de maker van de app.</string>
+    <string name="kiosk_install_no_space">Niet genoeg vrije ruimte op dit apparaat.</string>
+    <string name="kiosk_install_damaged">De download is beschadigd en is verwijderd. Probeer het opnieuw.</string>
+    <string name="kiosk_install_unofficial">De download is niet de officiële app en is verwijderd.</string>
+    <string name="kiosk_install_failed">Het installeren is niet gelukt. De download is verwijderd.</string>
     <string name="kiosk_grant_title">Alles toestaan wat nodig is</string>
     <string name="kiosk_grant_summary">In plaats van voor elke toestemming een vraag op het scherm</string>
     <string name="kiosk_grant_ask_title">Kiosk Satellite deze toestemmingen geven?</string>
