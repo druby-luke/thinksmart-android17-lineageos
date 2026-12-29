@@ -49,4 +49,19 @@
     <string name="update_ask_text">New: %1$s\nInstalled: %2$s\n\nThe device restarts now. Leave the power connected. The file is removed afterwards.</string>
     <string name="update_install">Install</string>
     <string name="update_starting">Preparing, then the device restarts…</string>
+    <string name="kiosk_title">Kiosk Satellite</string>
+    <string name="kiosk_summary">Give the kiosk app its permissions in one go</string>
+    <string name="kiosk_app_title">Installed app</string>
+    <string name="kiosk_app_missing">Not installed. Install the official app first.</string>
+    <string name="kiosk_app_unofficial">This is not the official app. It gets no permissions here.</string>
+    <string name="kiosk_grant_title">Allow everything it needs</string>
+    <string name="kiosk_grant_summary">Instead of answering a question on the screen for each permission</string>
+    <string name="kiosk_grant_ask_title">Give Kiosk Satellite these permissions?</string>
+    <string name="kiosk_grant_ask_text">Microphone, camera, location, Bluetooth, notifications, pictures and video, and all files.\n\nIt may also show itself over other apps, change settings, see which apps you use, install apps, read notifications, control the screen and keep running in the background. Location is turned on.\n\nThe app may restart.</string>
+    <string name="kiosk_grant_allow">Allow</string>
+    <string name="kiosk_grant_busy">One moment…</string>
+    <string name="kiosk_grant_done">Done. Everything is allowed.</string>
+    <string name="kiosk_grant_failed">Not everything worked: %1$s</string>
+    <string name="kiosk_info_title">Good to know</string>
+    <string name="kiosk_info_summary">You can take each permission away again in the settings of the app. Kiosk Satellite is made by jxlarrea and is not part of this system.</string>
 </resources>

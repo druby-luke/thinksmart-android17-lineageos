@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <Preference
+        android:key="kiosk_app"
+        android:title="@string/kiosk_app_title"
+        android:selectable="false" />
+    <Preference
+        android:key="kiosk_grant"
+        android:title="@string/kiosk_grant_title"
+        android:summary="@string/kiosk_grant_summary" />
+    <Preference
+        android:key="kiosk_info"
+        android:title="@string/kiosk_info_title"
+        android:summary="@string/kiosk_info_summary"
+        android:selectable="false" />
+</PreferenceScreen>
