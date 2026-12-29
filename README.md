@@ -78,6 +78,7 @@ adb shell setprop persist.sys.tsv.usb_host 1   # 0 returns to device mode
 - Tested: a low-speed keyboard, a full-speed mouse, an RTL8153 gigabit adapter with a built-in hub
   (DHCP and ping, throughput not measured) and a TP-Link 7-port hub. A mouse behind the TP-Link hub
   failed to enumerate (errors -32 and -71); the cause is unknown.
+- Serial adapters: CH341, CP210x, FTDI, PL2303, Exar and CDC ACM. None has been tried yet.
 - USB audio, cameras, Wi-Fi, Bluetooth and mobile data adapters are not set up.
 
 ## Contents and requirements
