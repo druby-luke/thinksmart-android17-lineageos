@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: druby-luke <11366524+druby-luke@users.noreply.github.com>
+Date: Tue, 29 Dec 2026 23:30:00 +0000
+Subject: [PATCH] input: tell Kiosk Satellite the state of the microphone switch
+
+The microphone switch of the ThinkSmart View cuts the sound in hardware.
+Kiosk Satellite hears from Android that it changed, but not its state when
+the app starts, nor that software cannot turn the microphone on again.
+
+Send both switches in the broadcast the app documents for this. It is
+sticky, so an app that starts later gets it too. Doing this here needs no
+process that stays alive only to listen.
+
+Kept in our fork, not meant for upstream.
+
+Assisted-by: LLM
+---
+diff --git a/services/core/java/com/android/server/input/InputManagerService.java b/services/core/java/com/android/server/input/InputManagerService.java
+--- a/services/core/java/com/android/server/input/InputManagerService.java
++++ b/services/core/java/com/android/server/input/InputManagerService.java
+@@ -703,6 +703,7 @@
+         }, filter, null, mHandler);
+ 
+         mHandler.sendEmptyMessage(MSG_RELOAD_DEVICE_ALIASES);
++        mHandler.post(this::sendPrivacySwitchState);
+ 
+         if (mWiredAccessoryCallbacks != null) {
+             mWiredAccessoryCallbacks.systemReady();
+@@ -2614,6 +2615,32 @@
+ 
+             setSensorPrivacy(Sensors.MICROPHONE, micMute);
+         }
++
++        if ((switchMask & (SW_MUTE_DEVICE_BIT | SW_CAMERA_LENS_COVER_BIT)) != 0) {
++            mHandler.post(this::sendPrivacySwitchState);
++        }
++    }
++
++    /**
++     * Tells Kiosk Satellite the state of the microphone switch and the camera cover. Sticky, so
++     * that the app also knows it when it starts later. Reads the switches instead of taking the
++     * values of the event: the last broadcast is then always the present state.
++     */
++    private void sendPrivacySwitchState() {
++        synchronized (mLidSwitchLock) {
++            // systemRunning() sends the first one.
++            if (!mSystemReady) return;
++        }
++        final boolean micMuted = getSwitchState(-1 /* deviceId */, InputDevice.SOURCE_ANY,
++                SW_MUTE_DEVICE) == InputManager.SWITCH_STATE_ON;
++        final boolean lensCovered = getSwitchState(-1 /* deviceId */, InputDevice.SOURCE_ANY,
++                SW_CAMERA_LENS_COVER) == InputManager.SWITCH_STATE_ON;
++        final Intent intent = new Intent("me.jxl.kiosk_satellite.rom.PRIVACY_STATE_CHANGED")
++                .addFlags(Intent.FLAG_RECEIVER_REGISTERED_ONLY)
++                .putExtra("micMuted", micMuted)
++                .putExtra("micHardwareLocked", micMuted)
++                .putExtra("cameraBlocked", lensCovered);
++        mContext.sendStickyBroadcastAsUser(intent, UserHandle.ALL);
+     }
+ 
+     // Set the sensor privacy state based on the hardware toggles switch states
