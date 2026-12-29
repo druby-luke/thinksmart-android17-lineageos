@@ -115,9 +115,14 @@ PRODUCT_SYSTEM_PROPERTIES += \
 # Kiosk Satellite (2026.11.38+, jxlarrea/kiosk-satellite#1646) reads ro.kiosk_satellite.legacy_renderer at its
 # first start and then uses its Legacy renderer (Skia) and Legacy WebView renderer, which run smoothest on the
 # Adreno 506. Both stay switchable in its settings. Readable by apps via sepolicy/private/property_contexts.
+# Newer versions read the rest from rom.json. The version is a property of our own, because apps may not read
+# ro.lineage.version. Same form as that one, whose variables are not set yet when this file is read.
+PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/config/kiosk-satellite-rom.json:$(TARGET_COPY_OUT_PRODUCT)/etc/kiosk-satellite/rom.json
 PRODUCT_SYSTEM_PROPERTIES += \
     debug.renderengine.backend=skiagl \
     ro.kiosk_satellite.legacy_renderer=1 \
+    ro.kiosk_satellite.rom.version=24.0-$(shell date -u +%Y%m%d) \
     ro.sf.lcd_density=160 \
     persist.sys.zram_enabled=1 \
     sys.use_memfd=true
