@@ -7,14 +7,19 @@ package org.lineageos.tsvsettings;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.pm.PackageInfo;
+import android.os.BatteryManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.UserHandle;
+import android.provider.Settings;
 import android.view.WindowManager;
 
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
+import androidx.preference.TwoStatePreference;
 
+import com.android.internal.widget.LockPatternUtils;
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
 import java.util.List;
@@ -37,7 +42,13 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         private Preference mInstall;
         private Preference mGrant;
         private Preference mOwner;
+        private TwoStatePreference mNoLock;
+        private TwoStatePreference mStayOn;
         private boolean mBusy;
+
+        /** Every kind of power supply. This device has no battery, so it is always plugged in. */
+        private static final int ANY_POWER = BatteryManager.BATTERY_PLUGGED_AC
+                | BatteryManager.BATTERY_PLUGGED_USB | BatteryManager.BATTERY_PLUGGED_WIRELESS;
 
         @Override
         public void onCreate(Bundle savedInstanceState) {
@@ -60,6 +71,16 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
                 askOwner();
                 return true;
             });
+            mNoLock = findPreference("no_lock_screen");
+            mNoLock.setOnPreferenceChangeListener((p, value) -> {
+                new LockPatternUtils(requireContext())
+                        .setLockScreenDisabled((Boolean) value, UserHandle.myUserId());
+                return true;
+            });
+            mStayOn = findPreference("stay_on");
+            mStayOn.setOnPreferenceChangeListener((p, value) -> Settings.Global.putInt(
+                    requireContext().getContentResolver(),
+                    Settings.Global.STAY_ON_WHILE_PLUGGED_IN, (Boolean) value ? ANY_POWER : 0));
             mGrant = findPreference("kiosk_grant");
             mGrant.setOnPreferenceClickListener(p -> {
                 ask();
@@ -86,6 +107,15 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             boolean owner = official && KioskOwner.isOwner(requireContext());
             mOwner.setEnabled(official && !owner && !mBusy);
             if (owner) mOwner.setSummary(R.string.kiosk_owner_done);
+
+            // With a PIN the lock screen stays: turning that off is up to the security settings.
+            LockPatternUtils lock = new LockPatternUtils(requireContext());
+            boolean secure = lock.isSecure(UserHandle.myUserId());
+            mNoLock.setEnabled(!secure);
+            mNoLock.setChecked(!secure && lock.isLockScreenDisabled(UserHandle.myUserId()));
+            mNoLock.setSummary(secure ? R.string.no_lock_pin : R.string.no_lock_summary);
+            mStayOn.setChecked(Settings.Global.getInt(requireContext().getContentResolver(),
+                    Settings.Global.STAY_ON_WHILE_PLUGGED_IN, 0) != 0);
         }
 
         private void askOwner() {
