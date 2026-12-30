@@ -13,10 +13,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.Settings;
-import android.view.WindowManager;
 
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
 import androidx.preference.TwoStatePreference;
 
 import com.android.internal.widget.LockPatternUtils;
@@ -39,14 +37,13 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         }
     }
 
-    public static class KioskFragment extends PreferenceFragmentCompat {
+    public static class KioskFragment extends KeptPage {
         private Preference mApp;
         private Preference mInstall;
         private Preference mGrant;
         private Preference mOwner;
         private TwoStatePreference mNoLock;
         private TwoStatePreference mStayOn;
-        private boolean mBusy;
         private boolean mFollowing;
         private final Handler mHandler = new Handler(Looper.getMainLooper());
         private final Runnable mFollowOwner = this::followOwner;
@@ -54,13 +51,6 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         /** Every kind of power supply. This device has no battery, so it is always plugged in. */
         private static final int ANY_POWER = BatteryManager.BATTERY_PLUGGED_AC
                 | BatteryManager.BATTERY_PLUGGED_USB | BatteryManager.BATTERY_PLUGGED_WIRELESS;
-
-        @Override
-        public void onCreate(Bundle savedInstanceState) {
-            super.onCreate(savedInstanceState);
-            // A rotation must not lose a download that runs.
-            setRetainInstance(true);
-        }
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -193,9 +183,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         private void busy(boolean on) {
             mBusy = on;
             refresh();
-            if (getActivity() == null) return;
-            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            keepScreenOn();
         }
 
         /** Runs on the main thread, when the page is still there. */

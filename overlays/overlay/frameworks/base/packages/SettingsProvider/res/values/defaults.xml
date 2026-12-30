@@ -5,4 +5,7 @@
     <fraction name="def_window_transition_scale">50%</fraction>
     <!-- Wall panel: fixed orientation. Auto-rotate keeps the accelerometer streaming (~16 IRQ/s) all the time. -->
     <bool name="def_accelerometer_rotation">false</bool>
+    <!-- Font size one step above the Android default, easier to read on a panel at arm's length. The display size
+         is one step up as well: ro.sf.lcd_density in device.mk. -->
+    <item name="def_device_font_scale" format="float" type="dimen">1.15</item>
 </resources>

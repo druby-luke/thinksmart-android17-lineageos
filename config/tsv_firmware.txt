@@ -1,0 +1,2 @@
+You only see this file when the resource partition is not mounted here. Sound, Wi-Fi, Bluetooth, hardware video and
+graphics then have no firmware. See docs/flashing.md.

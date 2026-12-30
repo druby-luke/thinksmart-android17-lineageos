@@ -4,7 +4,13 @@
 package org.lineageos.tsvsettings;
 
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -18,12 +24,11 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.text.format.DateFormat;
 import android.util.Log;
-import android.view.WindowManager;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.lifecycle.Lifecycle;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
 
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
@@ -35,6 +40,7 @@ import java.io.InputStream;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Properties;
 import java.util.zip.ZipEntry;
@@ -55,10 +61,62 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
     private static final long PIECE = 32L << 20;
     /** Left free on /data. */
     private static final long RESERVE = 200L << 20;
+    private static final String CHANNEL = "update";
+    private static final int NOTIFICATION = 1;
+    /** Build times: of the version that starts an update, of the package, and of the version that an update did not replace. */
+    private static final String FROM = "from";
+    private static final String TO = "to";
+    private static final String FAILED_ON = "failed_on";
 
     /** Removes the package: when it is refused, and at every start of Android. */
     static void deleteCopy() {
         if (PACKAGE.exists() && !PACKAGE.delete()) Log.w(TAG, "could not delete " + PACKAGE);
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences("update", Context.MODE_PRIVATE);
+    }
+
+    /** At every start of Android: say it when the recovery did not install the package. It gives no answer itself. */
+    static void reportResult(Context context) {
+        SharedPreferences prefs = prefs(context);
+        long from = prefs.getLong(FROM, 0);
+        long to = prefs.getLong(TO, 0);
+        if (from == 0) return;
+        SharedPreferences.Editor edit = prefs.edit().clear();
+        // With the same version again there is no way to tell.
+        boolean failed = from != to && installedTime() == from;
+        if (failed) edit.putLong(FAILED_ON, from);
+        edit.apply();
+        if (!failed) return;
+        Log.w(TAG, "the recovery did not install the update, see /cache/recovery/last_log");
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        // Low: no sound.
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL, context.getString(R.string.update_title),
+                NotificationManager.IMPORTANCE_LOW));
+        String text = context.getString(R.string.update_failed);
+        manager.notify(NOTIFICATION, new Notification.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_update)
+                .setContentTitle(context.getString(R.string.update_failed_title))
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(PendingIntent.getActivity(context, 0, new Intent(context, UpdateActivity.class),
+                        PendingIntent.FLAG_IMMUTABLE))
+                .setAutoCancel(true)
+                .build());
+    }
+
+    private static long installedTime() {
+        return SystemProperties.getLong("ro.build.date.utc", 0);
+    }
+
+    // Of the activity and not of the page: a page that stays would not get the file after a rotation.
+    private final ActivityResultLauncher<String[]> mPicker = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), this::onPicked);
+
+    private void onPicked(Uri uri) {
+        if (getSupportFragmentManager().findFragmentById(com.android.settingslib.collapsingtoolbar.R.id.content_frame)
+                instanceof UpdateFragment page) page.onPicked(uri);
     }
 
     @Override
@@ -80,43 +138,80 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         }
     }
 
-    public static class UpdateFragment extends PreferenceFragmentCompat {
-        private final ActivityResultLauncher<String[]> mPicker = registerForActivityResult(
-                new ActivityResultContracts.OpenDocument(), this::onPicked);
+    public static class UpdateFragment extends KeptPage {
         private Preference mPick;
-        private boolean mBusy;
+        // The question that is open, also after a rotation, and its window.
+        private Runnable mQuestion;
+        private AlertDialog mDialog;
+        // An update that was confirmed goes on without its page. A second one would delete the package of the first, and a page
+        // that is opened later has to show how it goes and how it ended. Used on the main thread only.
+        private static final ArrayList<UpdateFragment> sPages = new ArrayList<>();
+        private static boolean sInstalling;
+        private static String sStatus;
 
         @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
-            // A rotation must not lose a check that runs.
-            setRetainInstance(true);
+            sPages.add(this);
+        }
+
+        @Override
+        public void onStart() {
+            super.onStart();
+            if (mQuestion != null) mQuestion.run();
+        }
+
+        @Override
+        public void onStop() {
+            // Its window goes with the activity. onStart() asks again.
+            closeDialog();
+            super.onStop();
+        }
+
+        private void closeDialog() {
+            if (mDialog != null) mDialog.dismiss();
+            mDialog = null;
+        }
+
+        @Override
+        public void onDestroy() {
+            sPages.remove(this);
+            super.onDestroy();
         }
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             setPreferencesFromResource(R.xml.update, rootKey);
             Preference installed = findPreference("update_installed");
-            installed.setSummary(date(installedTime()));
+            installed.setSummary(version(Build.VERSION.INCREMENTAL, installedTime()));
             mPick = findPreference("update_pick");
+            if (prefs(requireContext()).getLong(FAILED_ON, 0) == installedTime()) mPick.setSummary(R.string.update_failed);
+            if (sStatus != null) busy(sInstalling, sStatus);
             mPick.setOnPreferenceClickListener(p -> {
-                if (!mBusy) mPicker.launch(new String[] {"application/zip", "application/octet-stream"});
+                if (!mBusy) ((UpdateActivity) requireActivity()).mPicker.launch(
+                        new String[] {"application/zip", "application/octet-stream"});
                 return true;
             });
         }
 
         private void onPicked(Uri uri) {
-            if (uri == null || mBusy) return;
+            if (uri == null || mBusy || sInstalling) return;
+            sStatus = null;
             busy(true, getString(R.string.update_checking));
             Context app = requireContext().getApplicationContext();
             new Thread(() -> {
                 try {
                     // The metadata is the first entry of a package: this reads only the start of the file.
-                    long time;
+                    Properties meta;
                     try (InputStream in = app.getContentResolver().openInputStream(uri)) {
-                        time = check(metadata(in));
+                        meta = metadata(in);
                     }
-                    ui(() -> ask(app, uri, time));
+                    long time = check(meta);
+                    ui(() -> {
+                        mQuestion = () -> ask(app, uri, version(meta.getProperty("post-build-incremental", ""), time));
+                        // Not on a page that is stopped: onStart() asks then.
+                        if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) mQuestion.run();
+                    });
                 } catch (Refused e) {
                     ui(() -> busy(false, getString(e.text)));
                 } catch (Exception e) {
@@ -126,17 +221,24 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             }, "tsv-update").start();
         }
 
-        private void ask(Context app, Uri uri, long time) {
-            new AlertDialog.Builder(requireContext())
+        private void ask(Context app, Uri uri, String version) {
+            mDialog = new AlertDialog.Builder(requireContext())
                     .setTitle(R.string.update_ask_title)
-                    .setMessage(getString(R.string.update_ask_text, date(time), date(installedTime())))
-                    .setPositiveButton(R.string.update_install, (d, w) -> install(app, uri))
+                    .setMessage(getString(R.string.update_ask_text, version,
+                            version(Build.VERSION.INCREMENTAL, installedTime())))
+                    .setPositiveButton(R.string.update_install, (d, w) -> {
+                        mQuestion = null;
+                        closeDialog();
+                        install(app, uri);
+                    })
                     .setNegativeButton(android.R.string.cancel, (d, w) -> cancel())
                     .setOnCancelListener(d -> cancel())
                     .show();
         }
 
         private void cancel() {
+            mQuestion = null;
+            closeDialog();
             busy(false, getString(R.string.update_pick_summary));
         }
 
@@ -210,7 +312,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                     }
                     end = start;
                     int percent = (int) ((size - end) * 100 / size);
-                    ui(() -> mPick.setSummary(getString(R.string.update_copying, percent)));
+                    status(true, app.getString(R.string.update_copying, percent));
                 }
             }
             if (move) {
@@ -223,51 +325,84 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         }
 
         private void install(Context app, Uri uri) {
+            if (sInstalling) {
+                busy(true, null);
+                return;
+            }
+            sInstalling = true;
+            status(true, getString(R.string.update_checking));
             new Thread(() -> {
+                // The result of an earlier update must not stay while this one runs.
+                prefs(app).edit().clear().apply();
+                app.getSystemService(NotificationManager.class).cancel(NOTIFICATION);
                 try {
                     move(app, uri);
-                    ui(() -> mPick.setSummary(R.string.update_checking));
+                    status(true, app.getString(R.string.update_checking));
                     RecoverySystem.verifyPackage(PACKAGE, null, null);
                     // Again, now that the signature is known to be good.
+                    long time;
                     try (InputStream in = new FileInputStream(PACKAGE)) {
-                        check(metadata(in));
+                        time = check(metadata(in));
                     }
-                    ui(() -> mPick.setSummary(R.string.update_starting));
+                    status(true, app.getString(R.string.update_starting));
+                    prefs(app).edit().clear().putLong(FROM, installedTime()).putLong(TO, time).commit();
                     // Prepares the package during the shutdown and restarts into the recovery.
                     RecoverySystem.installPackage(app, PACKAGE);
                 } catch (Refused e) {
                     deleteCopy();
-                    ui(() -> busy(false, getString(e.text)));
+                    status(false, app.getString(e.text));
                 } catch (GeneralSecurityException e) {
                     Log.w(TAG, "signature", e);
                     deleteCopy();
-                    ui(() -> busy(false, getString(R.string.update_not_signed)));
+                    status(false, app.getString(R.string.update_not_signed));
                 } catch (Exception e) {
                     Log.e(TAG, "update not started", e);
+                    prefs(app).edit().clear().commit();
                     deleteCopy();
-                    ui(() -> busy(false, getString(R.string.update_not_started)));
+                    status(false, app.getString(R.string.update_not_started));
                 }
             }, "tsv-update").start();
         }
 
+        /** How the update goes, on every page that is open now. */
+        private static void status(boolean installing, String text) {
+            new Handler(Looper.getMainLooper()).post(() -> {
+                sInstalling = installing;
+                sStatus = text;
+                for (UpdateFragment page : sPages) page.busy(installing, text);
+            });
+        }
+
         private void busy(boolean on, String text) {
+            if (sInstalling) {
+                on = true;
+                text = sStatus;
+            }
             mBusy = on;
             mPick.setEnabled(!on);
             mPick.setSummary(text);
-            if (getActivity() == null) return;
-            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            keepScreenOn();
         }
 
-        /** Runs on the main thread, when the page is still there. An update that was confirmed goes on without it. */
+        /** Runs on the main thread, when the page is still there. */
         private void ui(Runnable r) {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (isAdded()) r.run();
             });
         }
 
-        private static long installedTime() {
-            return SystemProperties.getLong("ro.build.date.utc", 0);
+        /** A release has its name as build number, such as agile-alpaca-1. Any other build is a test build. */
+        private String version(String number, long time) {
+            StringBuilder name = new StringBuilder();
+            if (number.matches("[a-z]+-[a-z]+-[0-9]{1,3}")) {
+                for (String word : number.split("-")) {
+                    if (name.length() > 0) name.append(' ');
+                    name.append(Character.toUpperCase(word.charAt(0))).append(word, 1, word.length());
+                }
+            } else {
+                name.append(getString(R.string.update_test_build));
+            }
+            return name + " (" + date(time) + ")";
         }
 
         private String date(long seconds) {

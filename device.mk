@@ -132,7 +132,7 @@ PRODUCT_SYSTEM_PROPERTIES += \
     debug.renderengine.backend=skiagl \
     ro.kiosk_satellite.legacy_renderer=1 \
     ro.kiosk_satellite.rom.version=24.0-$(shell date -u +%Y%m%d) \
-    ro.sf.lcd_density=160 \
+    ro.sf.lcd_density=186 \
     persist.sys.zram_enabled=1 \
     sys.use_memfd=true
 
@@ -202,7 +202,49 @@ PRODUCT_VENDOR_PROPERTIES += \
     ro.vendor.iio.proximity.far_level=0.625 \
     ro.vendor.iio.proximity.quirks=no-event,no-trig
 
-include $(DEVICE_PATH)/config/firmware-files.mk
+# The private firmware is not in the image: it is on the resource partition, mounted over this
+# directory. The file makes the mount point and says what is wrong when the mount failed.
+PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/config/tsv_firmware.txt:$(TARGET_COPY_OUT_VENDOR)/tsv_firmware/NOT_MOUNTED.txt \
+    $(DEVICE_PATH)/config/check-firmware.sh:$(TARGET_COPY_OUT_VENDOR)/bin/check-firmware.sh \
+    $(DEVICE_PATH)/config/firmware-files.txt:$(TARGET_COPY_OUT_VENDOR)/etc/firmware-files.txt
+
+# The GPU microcode a530_*.fw is from linux-firmware, whose licence asks for its text next to the files. LineageOS does not
+# put it in the licence list of the image.
+PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/LICENSES/linux-firmware-qcom.txt:$(TARGET_COPY_OUT_VENDOR)/etc/licenses/linux-firmware-qcom.txt \
+    $(DEVICE_PATH)/LICENSES/linux-firmware-qcom-NOTICE.txt:$(TARGET_COPY_OUT_VENDOR)/etc/licenses/linux-firmware-qcom-NOTICE.txt
+
+PRODUCT_PACKAGES += \
+    tsv_firmware_adsp_b00 \
+    tsv_firmware_adsp_b01 \
+    tsv_firmware_adsp_b02 \
+    tsv_firmware_adsp_b03 \
+    tsv_firmware_adsp_b04 \
+    tsv_firmware_adsp_b05 \
+    tsv_firmware_adsp_b06 \
+    tsv_firmware_adsp_b07 \
+    tsv_firmware_adsp_b08 \
+    tsv_firmware_adsp_b09 \
+    tsv_firmware_adsp_b10 \
+    tsv_firmware_adsp_b11 \
+    tsv_firmware_adsp_b12 \
+    tsv_firmware_adsp_b13 \
+    tsv_firmware_adsp_b14 \
+    tsv_firmware_adsp_mdt \
+    tsv_firmware_ath10k_QCA9379_hw1_0_board_bin \
+    tsv_firmware_ath10k_QCA9379_hw1_0_firmware_sdio_5_bin \
+    tsv_firmware_qca_nvm_00150100_bin \
+    tsv_firmware_qca_rampatch_00150100_bin \
+    tsv_firmware_qcom_msm8953_lenovo_cd_18781y_a506_zap_b02 \
+    tsv_firmware_qcom_msm8953_lenovo_cd_18781y_a506_zap_mdt \
+    tsv_firmware_qcom_msm8953_lenovo_cd_18781y_tas5782mRCA1_bin \
+    tsv_firmware_venus_b00 \
+    tsv_firmware_venus_b01 \
+    tsv_firmware_venus_b02 \
+    tsv_firmware_venus_b03 \
+    tsv_firmware_venus_b04 \
+    tsv_firmware_venus_mdt
 
 # Faster app starts on the Cortex-A53 cores: compile system_server fully at build time. Settings is preopted
 # speed-profile from its startup profile (packages/apps/Settings patch), which gives it an app image. Installed apps
