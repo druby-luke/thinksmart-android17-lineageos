@@ -110,6 +110,7 @@ on property:init.svc.vendor.msm_drm_quirks=stopped
 on property:sys.boot_completed=1 && property:vendor.tsv.usb_host=1
     exec u:r:vendor_modprobe:s0 root system -- /vendor/bin/modprobe -s -d /vendor/lib/modules usb-storage uas exfat
     exec u:r:vendor_modprobe:s0 root system -- /vendor/bin/modprobe -s -d /vendor/lib/modules r8152 r8153_ecm ax88179_178a asix smsc95xx cdc_ether cdc_ncm
+    exec u:r:vendor_modprobe:s0 root system -- /vendor/bin/modprobe -s -d /vendor/lib/modules aqc111 lan78xx smsc75xx cdc_eem rndis_host rtl8150 dm9601 sr9700 sr9800 mcs7830 ch9200
     write /sys/devices/platform/soc@0/7000000.usb/usb_role/7000000.usb-role-switch/role host
 
 # The gadget normally rebinds by itself. If the gadget HAL reconfigured it during host mode, its UDC
