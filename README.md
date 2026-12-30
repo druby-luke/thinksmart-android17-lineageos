@@ -77,10 +77,30 @@ the CD-18781Y, and [back up the device](docs/flashing.md#back-up-the-device) fir
 - [Build the images](docs/building.md). Proprietary firmware is not included.
 - [Install over EDL](docs/flashing.md), and later update from a zip file in the settings of the device.
   Never install a zip that `m otapackage` made: it has no lk2nd, and the device then only starts again through EDL.
-  There is no automatic update over the network.
+  The same page looks for a newer release of this fork and installs it. Nothing is installed by itself.
 
 There's also an [experimental web-based EDL flasher](https://tsv.chrs.pw/)
 ([source code](https://github.com/salaman/tsv-flasher)).
+
+## Kiosk Satellite
+
+<a href="https://kiosksatellite.com">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/jxlarrea/kiosk-satellite/main/assets/badges/works-with-kiosk-satellite-dark.svg">
+    <img alt="Works with Kiosk Satellite" src="https://raw.githubusercontent.com/jxlarrea/kiosk-satellite/main/assets/badges/works-with-kiosk-satellite.svg" height="56">
+  </picture>
+</a>
+
+[Kiosk Satellite](https://kiosksatellite.com) turns the device into a wall panel and voice satellite for Home Assistant.
+It is optional: the app is not in the images, and without it nothing of this runs.
+
+- **Settings > System > Kiosk Satellite** downloads the official app from its own GitHub page, checks the signature and installs it.
+  The same page gives it the rights it needs, makes it the owner of a freshly wiped device if you want that, and has switches to
+  start without a lock screen and to keep the screen on.
+- [`config/kiosk-satellite-rom.json`](config/kiosk-satellite-rom.json) tells the app what this device is and has.
+- The app shows a new release of this fork and can start the update.
+
+The app is not ours. It is free for personal, non-commercial use under its own licence.
 
 ## Repository contents
 
