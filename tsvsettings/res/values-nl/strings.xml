@@ -35,6 +35,8 @@
     <string name="update_no_space">Te weinig vrije ruimte voor de update. Er is niets veranderd.</string>
     <string name="update_unreadable">Het bestand kon niet worden gelezen. Er is niets veranderd.</string>
     <string name="update_not_started">De update kon niet worden gestart. De geïnstalleerde versie is niet veranderd. Zet het bestand opnieuw op het apparaat.</string>
+    <string name="update_failed_title">Update niet geïnstalleerd</string>
+    <string name="update_failed">De laatste update is niet geïnstalleerd. De geïnstalleerde versie is nog dezelfde. Misschien heeft het apparaat de firmwarebestanden niet die de update nodig heeft; in de installatiehandleiding staat hoe je die toevoegt. Zet het bestand opnieuw op het apparaat om het nog eens te proberen.</string>
     <string name="update_ask_title">Deze update installeren?</string>
     <string name="update_ask_text">Nieuw: %1$s\nGeïnstalleerd: %2$s\n\nHet apparaat start nu opnieuw op. Laat de stroom aangesloten. Het bestand wordt daarna verwijderd.</string>
     <string name="update_install">Installeren</string>
