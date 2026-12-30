@@ -24,8 +24,11 @@ public class BootReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
-        UpdateActivity.deleteCopy();
-        UpdateActivity.reportResult(context);
+        // Not when somebody was so quick that an update runs already.
+        if (!UpdateActivity.installing()) {
+            UpdateActivity.deleteCopy();
+            UpdateActivity.reportResult(context);
+        }
         KioskInstaller.cleanUp(context);
         ContentResolver cr = context.getContentResolver();
         if (Settings.Global.getInt(cr, MARKER, 0) == 1) return;
