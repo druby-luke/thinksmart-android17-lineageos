@@ -116,6 +116,22 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                 .build());
     }
 
+    /** Set when the recovery did not install the last update. */
+    static String failedText(Context context) {
+        return prefs(context).getLong(FAILED_ON, 0) == installedTime() ? context.getString(R.string.update_failed) : null;
+    }
+
+    /** A release has its name as build number, such as agile-alpaca-1. Any other build is a test build and keeps its number. */
+    static String name(String number) {
+        if (!number.matches("[a-z]+-[a-z]+-[0-9]{1,3}")) return number;
+        StringBuilder name = new StringBuilder();
+        for (String word : number.split("-")) {
+            if (name.length() > 0) name.append(' ');
+            name.append(Character.toUpperCase(word.charAt(0))).append(word, 1, word.length());
+        }
+        return name.toString();
+    }
+
     static long installedTime() {
         return SystemProperties.getLong("ro.build.date.utc", 0);
     }
@@ -232,7 +248,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             Preference installed = findPreference("update_installed");
             installed.setSummary(version(Build.VERSION.INCREMENTAL, installedTime()));
             mPick = findPreference("update_pick");
-            if (prefs(requireContext()).getLong(FAILED_ON, 0) == installedTime()) mPick.setSummary(R.string.update_failed);
+            if (failedText(requireContext()) != null) mPick.setSummary(R.string.update_failed);
             mOnline = findPreference("update_online");
             // Of an update that ended together with its process.
             if (!sInstalling) deleteCopy();
@@ -386,12 +402,15 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             }
         }
 
-        private static void install(Context app, OnlineUpdate.Release release) {
+        static void install(Context app, OnlineUpdate.Release release) {
             install(app, release, () -> {
                 deleteCopy();
                 try {
                     OnlineUpdate.download(release, PACKAGE, RESERVE,
-                            percent -> status(true, true, app.getString(R.string.update_downloading, percent)));
+                            percent -> {
+                                status(true, true, app.getString(R.string.update_downloading, percent));
+                                RomUpdateService.progress(app, "downloading", percent, "");
+                            });
                 } catch (IOException e) {
                     Log.w(TAG, "download", e);
                     throw new Refused(R.string.update_no_download);
@@ -409,10 +428,12 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             new Thread(() -> {
                 // The result of an earlier update must not stay while this one runs.
                 prefs(app).edit().clear().apply();
+                RomUpdateService.progress(app, online ? "downloading" : "installing", -1, "");
                 app.getSystemService(NotificationManager.class).cancel(NOTIFICATION);
                 try {
                     fetch.run();
                     status(online, true, app.getString(online ? R.string.update_verifying : R.string.update_checking));
+                    RomUpdateService.progress(app, "verifying", -1, "");
                     RecoverySystem.verifyPackage(PACKAGE, null, null);
                     // Again, now that the signature is known to be good.
                     long time;
@@ -426,23 +447,29 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                         }
                     }
                     status(online, true, app.getString(R.string.update_starting));
+                    RomUpdateService.progress(app, "installing", -1, "");
                     prefs(app).edit().clear().putLong(FROM, installedTime()).putLong(TO, time).commit();
                     // Prepares the package during the shutdown and restarts into the recovery.
                     RecoverySystem.installPackage(app, PACKAGE);
                 } catch (Refused e) {
                     deleteCopy();
-                    status(online, false, app.getString(e.text));
+                    failed(app, online, app.getString(e.text));
                 } catch (GeneralSecurityException e) {
                     Log.w(TAG, "signature", e);
                     deleteCopy();
-                    status(online, false, app.getString(R.string.update_not_signed));
+                    failed(app, online, app.getString(R.string.update_not_signed));
                 } catch (Exception e) {
                     Log.e(TAG, "update not started", e);
                     prefs(app).edit().clear().commit();
                     deleteCopy();
-                    status(online, false, app.getString(R.string.update_not_started));
+                    failed(app, online, app.getString(R.string.update_not_started));
                 }
             }, "tsv-update").start();
+        }
+
+        private static void failed(Context app, boolean online, String text) {
+            status(online, false, text);
+            RomUpdateService.progress(app, "failed", -1, text);
         }
 
         /** How the update goes, on every page that is open now. */
@@ -477,18 +504,9 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             });
         }
 
-        /** A release has its name as build number, such as agile-alpaca-1. Any other build is a test build. */
         private String version(String number, long time) {
-            StringBuilder name = new StringBuilder();
-            if (number.matches("[a-z]+-[a-z]+-[0-9]{1,3}")) {
-                for (String word : number.split("-")) {
-                    if (name.length() > 0) name.append(' ');
-                    name.append(Character.toUpperCase(word.charAt(0))).append(word, 1, word.length());
-                }
-            } else {
-                name.append(getString(R.string.update_test_build));
-            }
-            return name + " (" + date(time) + ")";
+            String name = name(number);
+            return (name.equals(number) ? getString(R.string.update_test_build) : name) + " (" + date(time) + ")";
         }
 
         private String date(long seconds) {

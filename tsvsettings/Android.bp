@@ -2,7 +2,13 @@
 // plus a quick settings tile for performance mode.
 android_app {
     name: "ThinkSmartSettings",
-    srcs: ["src/**/*.java"],
+    srcs: [
+        "src/**/*.java",
+        "aidl/**/*.aidl",
+    ],
+    aidl: {
+        local_include_dirs: ["aidl"],
+    },
     resource_dirs: ["res"],
     certificate: "platform",
     platform_apis: true,

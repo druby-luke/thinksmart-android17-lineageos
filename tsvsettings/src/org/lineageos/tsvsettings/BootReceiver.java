@@ -28,6 +28,7 @@ public class BootReceiver extends BroadcastReceiver {
         if (!UpdateActivity.installing()) {
             UpdateActivity.deleteCopy();
             UpdateActivity.reportResult(context);
+            if (UpdateActivity.failedText(context) != null) RomUpdateService.changed(context);
         }
         KioskInstaller.cleanUp(context);
         ContentResolver cr = context.getContentResolver();

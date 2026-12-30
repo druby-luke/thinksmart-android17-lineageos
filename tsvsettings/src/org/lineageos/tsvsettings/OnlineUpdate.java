@@ -24,7 +24,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.function.IntConsumer;
 
 /**
- * Looks for a newer release and downloads it. Only when somebody asks for it: nothing here runs by itself.
+ * Looks for a newer release and downloads it. Only when our page or Kiosk Satellite asks for it.
  * What it reads from the internet only decides what is offered. The signature of the package decides what is installed.
  */
 final class OnlineUpdate {
@@ -56,6 +56,13 @@ final class OnlineUpdate {
         return feed == null ? "" : feed;
     }
 
+    /** An empty address is our own feed again. */
+    static boolean setFeed(Context context, String url) {
+        String feed = url == null ? "" : url.trim();
+        if (!feed.isEmpty() && !isWebAddress(feed)) return false;
+        return Settings.Global.putString(context.getContentResolver(), FEED, feed);
+    }
+
     /** Returns the newest release, or null when the installed version is not older. Not for the main thread. */
     static Release find(Context context) throws IOException, JSONException, UpdateActivity.Refused {
         String feed = feed(context);
@@ -67,7 +74,7 @@ final class OnlineUpdate {
             c.disconnect();
         }
         String number = release.getString("tag_name");
-        if (number.length() > MAX_NUMBER) throw new IOException("no release");
+        if (number.length() > MAX_NUMBER) throw new Final("no release");
         if (number.equals(Build.VERSION.INCREMENTAL)) return null;
         JSONArray assets = release.getJSONArray("assets");
         for (int i = 0; i < assets.length(); i++) {
@@ -157,8 +164,15 @@ final class OnlineUpdate {
         }
     }
 
+    /** The server answers, but not now, such as after too many requests. */
+    static final class Busy extends IOException {
+        Busy(String message) {
+            super(message);
+        }
+    }
+
     /** An answer that does not get better by asking again. */
-    private static final class Final extends IOException {
+    static final class Final extends IOException {
         Final(String message) {
             super(message);
         }
@@ -206,7 +220,7 @@ final class OnlineUpdate {
             } else if (code >= 400 && code < 500 && code != 408 && code != 429) {
                 throw new Final("HTTP " + code);
             } else {
-                throw new IOException("HTTP " + code);
+                throw new Busy("HTTP " + code);
             }
         }
         throw new Final("too many redirects");

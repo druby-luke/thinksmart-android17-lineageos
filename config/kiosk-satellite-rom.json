@@ -14,5 +14,11 @@
     "disableImpeller": true,
     "legacyWebView": true,
     "fixedMicCapture": true
+  },
+  "ota": {
+    "enabled": true,
+    "package": "org.lineageos.tsvsettings",
+    "rebootMode": "single",
+    "supportsCustomUrl": true
   }
 }
