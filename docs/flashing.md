@@ -59,7 +59,7 @@ bare `boot.img` is not a complete boot image and must not be written directly.
 
 The images hold no firmware of Lenovo or Qualcomm that cannot be shared. Without it, Android has no graphics, sound,
 Wi-Fi, Bluetooth or hardware video, so add it **before** the first start of these images. It stays there with every
-later update.
+later update; an update refuses to install when it is missing or damaged.
 
 First [extract the firmware](building.md#3-extract-firmware), from the backup of your own device if you can. Then put it
 on the `resource` partition. The tool only adds the directory `tsv/`; other files on the partition differ per device and
@@ -110,6 +110,15 @@ edl w system system.img
 edl w vendor vendor.img
 edl w boot boot.img
 ```
+
+### From a file, without a computer
+
+Devices that already have these images can install a signed update package: put the zip on the device and choose
+**Settings > System > Update from a file**. The device checks the package, restarts into recovery, checks the
+firmware and only then writes. Do not unplug the power until Android is back.
+
+**Never install a zip that `m otapackage` made.** It holds the bare `boot.img` of the Android build, without lk2nd. The
+device then only starts again through EDL. The package needs the complete `boot.img` of 33,554,432 bytes.
 
 ## Optional recovery
 
