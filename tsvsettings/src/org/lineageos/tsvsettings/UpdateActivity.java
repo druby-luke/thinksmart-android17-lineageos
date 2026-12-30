@@ -159,7 +159,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             setPreferencesFromResource(R.xml.update, rootKey);
             Preference installed = findPreference("update_installed");
-            installed.setSummary(date(installedTime()));
+            installed.setSummary(version(Build.VERSION.INCREMENTAL, installedTime()));
             mPick = findPreference("update_pick");
             if (prefs(requireContext()).getLong(FAILED_ON, 0) == installedTime()) mPick.setSummary(R.string.update_failed);
             if (sStatus != null) busy(sInstalling, sStatus);
@@ -177,11 +177,12 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             new Thread(() -> {
                 try {
                     // The metadata is the first entry of a package: this reads only the start of the file.
-                    long time;
+                    Properties meta;
                     try (InputStream in = app.getContentResolver().openInputStream(uri)) {
-                        time = check(metadata(in));
+                        meta = metadata(in);
                     }
-                    ui(() -> ask(app, uri, time));
+                    long time = check(meta);
+                    ui(() -> ask(app, uri, version(meta.getProperty("post-build-incremental", ""), time)));
                 } catch (Refused e) {
                     ui(() -> busy(false, getString(e.text)));
                 } catch (Exception e) {
@@ -191,10 +192,11 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             }, "tsv-update").start();
         }
 
-        private void ask(Context app, Uri uri, long time) {
+        private void ask(Context app, Uri uri, String version) {
             new AlertDialog.Builder(requireContext())
                     .setTitle(R.string.update_ask_title)
-                    .setMessage(getString(R.string.update_ask_text, date(time), date(installedTime())))
+                    .setMessage(getString(R.string.update_ask_text, version,
+                            version(Build.VERSION.INCREMENTAL, installedTime())))
                     .setPositiveButton(R.string.update_install, (d, w) -> install(app, uri))
                     .setNegativeButton(android.R.string.cancel, (d, w) -> cancel())
                     .setOnCancelListener(d -> cancel())
@@ -354,6 +356,20 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (isAdded()) r.run();
             });
+        }
+
+        /** A release has its name as build number, such as agile-alpaca-1. Any other build is a test build. */
+        private String version(String number, long time) {
+            StringBuilder name = new StringBuilder();
+            if (number.matches("[a-z]+-[a-z]+-[0-9]{1,3}")) {
+                for (String word : number.split("-")) {
+                    if (name.length() > 0) name.append(' ');
+                    name.append(Character.toUpperCase(word.charAt(0))).append(word, 1, word.length());
+                }
+            } else {
+                name.append(getString(R.string.update_test_build));
+            }
+            return name + " (" + date(time) + ")";
         }
 
         private String date(long seconds) {
