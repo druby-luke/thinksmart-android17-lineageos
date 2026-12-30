@@ -229,7 +229,7 @@ For the experimental software echo cancellation build, export
 Unset the variable for the standard build.
 
 A release gets its name as build number: export `BUILD_NUMBER=agile-alpaca-1` before `m`, always two lowercase words and
-a number. **Settings > System > Update from a file** then shows "Agile Alpaca 1"; it calls any other build a test build.
+a number. **Settings > System > System update** then shows "Agile Alpaca 1"; it calls any other build a test build.
 Newer or older is decided by the build time, never by the name. Use a name for one build only (a rebuild needs a new one) and
 unset it afterwards: Android sees two builds with the same name as the same system and keeps its caches.
 

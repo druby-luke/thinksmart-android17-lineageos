@@ -2,6 +2,20 @@
 
 What changes for you as a user, newest first. Every quarter gets a new animal; the number starts at 1 and goes up with each release in that quarter.
 
+## Agile Alpaca 2
+
+### New
+- **Updates over the network.** **Settings > System > System update** looks for a newer release when you tap it, shows what it found, downloads it after your OK and installs it. An interrupted download goes on where it was. Nothing is installed by itself. A zip that you put on the device yourself still works.
+- **Kiosk Satellite sees our releases.** The app shows that there is a new version and can start the update, also from Home Assistant. Only the official app, or an app that manages the whole device, can do this.
+- **Straight to your dashboard after a power cut.** Two new switches in **Settings > System > Kiosk Satellite**: start without a lock screen, and keep the screen on. Both are off until you choose them.
+
+### Better
+- **Louder microphone in Kiosk Satellite.** It was too quiet for the app; it now gets 12 dB more. Other apps keep the level they had. If it is too loud or too soft for you, change the microphone gain in the app.
+
+### Good to know
+- Agile Alpaca 1 cannot look for updates yet. Go to this version once with the zip: **Settings > System > Update from a file**.
+- Without Kiosk Satellite on the device, nothing of the Kiosk Satellite parts runs. The device then does not look for updates by itself either.
+
 ## Agile Alpaca 1
 
 The first release, for the Lenovo ThinkSmart View CD-18781Y. LineageOS 24 (Android 17) in place of the Android 8.1 it came with.

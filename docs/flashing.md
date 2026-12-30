@@ -125,7 +125,7 @@ edl w recovery recovery.img
 edl w boot boot.img
 ```
 
-The recovery is what installs [updates from a file](#from-a-file-without-a-computer) later. It only accepts packages signed
+The recovery is what installs [updates](#on-the-device-without-a-computer) later. It only accepts packages signed
 with the key of the system it was made with, so take it from the same image set.
 
 Then [verify the writes](#verify-the-writes) and leave EDL as described there. The section on updating is not for a first
@@ -147,10 +147,11 @@ edl w vendor vendor.img
 edl w boot boot.img
 ```
 
-### From a file, without a computer
+### On the device, without a computer
 
-Devices that already have these images can install a signed update package: put the zip on the device and choose
-**Settings > System > Update from a file**. The device checks the package, restarts into recovery, checks the
+Devices that already have these images can install a signed update package in **Settings > System > System update**: look
+for a new release there, or put the zip on the device and choose it. (In Agile Alpaca 1 the page is called **Update from
+a file** and only takes a zip.) The device checks the package, restarts into recovery, checks the
 firmware and only then writes. Do not unplug the power until Android is back.
 
 The device only takes packages signed with the same key as the system on it. From a build with another key, such as one you
