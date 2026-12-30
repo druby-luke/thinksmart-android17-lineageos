@@ -14,5 +14,8 @@
     "disableImpeller": true,
     "legacyWebView": true,
     "fixedMicCapture": true
+  },
+  "buttons": {
+    "privacyBroadcast": true
   }
 }
