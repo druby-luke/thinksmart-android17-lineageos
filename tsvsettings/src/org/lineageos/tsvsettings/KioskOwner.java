@@ -68,6 +68,8 @@ final class KioskOwner {
     static int takeResult() {
         int result = sResult;
         sResult = 0;
+        // Nobody waits any more, but the command has not ended.
+        if (SystemProperties.getInt(PROP, 0) == 1) return R.string.kiosk_owner_unknown;
         return result;
     }
 
