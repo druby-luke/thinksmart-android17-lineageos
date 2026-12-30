@@ -94,7 +94,7 @@
     <string name="kiosk_owner_other">Another app already manages this device.</string>
     <string name="kiosk_owner_accounts">Not possible while there are accounts on this device. Remove them first.</string>
     <string name="kiosk_owner_users">Not possible while there is more than one user on this device.</string>
-    <string name="kiosk_owner_unknown">No answer from Android yet. Open this page again later to see the result.</string>
+    <string name="kiosk_owner_unknown">No answer from Android yet. Open this page again later to see whether it worked.</string>
     <string name="kiosk_owner_failed">Android refused this. Nothing has changed.</string>
     <string name="kiosk_info_title">Good to know</string>
     <string name="kiosk_info_summary">You can take each permission away again in the settings of Android. Kiosk Satellite is made by jxlarrea and is not part of this system.</string>
