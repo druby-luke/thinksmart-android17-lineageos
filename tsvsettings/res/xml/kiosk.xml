@@ -12,6 +12,15 @@
         android:key="kiosk_owner"
         android:title="@string/kiosk_owner_title"
         android:summary="@string/kiosk_owner_summary" />
+    <SwitchPreferenceCompat
+        android:key="no_lock_screen"
+        android:title="@string/no_lock_title"
+        android:persistent="false" />
+    <SwitchPreferenceCompat
+        android:key="stay_on"
+        android:title="@string/stay_on_title"
+        android:summary="@string/stay_on_summary"
+        android:persistent="false" />
     <Preference
         android:key="kiosk_grant"
         android:title="@string/kiosk_grant_title"
