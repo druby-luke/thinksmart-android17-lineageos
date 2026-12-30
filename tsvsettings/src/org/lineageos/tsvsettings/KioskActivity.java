@@ -39,6 +39,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         private Preference mInstall;
         private Preference mGrant;
         private boolean mBusy;
+        private boolean mFollowing;
 
         @Override
         public void onCreate(Bundle savedInstanceState) {
@@ -68,7 +69,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             super.onResume();
             KioskInstaller.cleanUp(requireContext());
             refresh();
-            if (KioskInstaller.running() && !mBusy) follow();
+            if (!mBusy && (mFollowing || KioskInstaller.running())) follow();
         }
 
         /** An install that another copy of this page started. */
@@ -76,9 +77,12 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             if (!isResumed()) return;
             refresh();
             if (!KioskInstaller.running()) {
-                mInstall.setSummary(R.string.kiosk_install_summary);
+                mFollowing = false;
+                int failure = KioskInstaller.failure();
+                mInstall.setSummary(failure != 0 ? failure : R.string.kiosk_install_summary);
                 return;
             }
+            mFollowing = true;
             mInstall.setSummary(R.string.kiosk_grant_busy);
             new Handler(Looper.getMainLooper()).postDelayed(() -> {
                 if (isAdded()) follow();

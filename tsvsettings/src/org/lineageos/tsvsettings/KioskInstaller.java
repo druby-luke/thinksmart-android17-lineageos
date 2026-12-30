@@ -70,6 +70,13 @@ final class KioskInstaller {
 
     private KioskInstaller() {}
 
+    /** Text of the last failure, or 0: a page that was opened later shows it too. */
+    private static volatile int sFailure;
+
+    static int failure() {
+        return sFailure;
+    }
+
     static boolean running() {
         return RUNNING.get();
     }
@@ -108,6 +115,18 @@ final class KioskInstaller {
     /** Downloads, checks and installs. Takes minutes: not for the main thread. */
     static void run(Context context, IntConsumer percent) throws Failed {
         if (!RUNNING.compareAndSet(false, true)) throw new Failed(R.string.kiosk_grant_busy);
+        sFailure = 0;
+        try {
+            attempt(context, percent);
+        } catch (Failed e) {
+            sFailure = e.text;
+            throw e;
+        } finally {
+            RUNNING.set(false);
+        }
+    }
+
+    private static void attempt(Context context, IntConsumer percent) throws Failed {
         File apk = file(context);
         try {
             remove(context);
@@ -125,11 +144,7 @@ final class KioskInstaller {
             Log.w(TAG, "install", e);
             throw new Failed(R.string.kiosk_install_failed);
         } finally {
-            try {
-                remove(context);
-            } finally {
-                RUNNING.set(false);
-            }
+            remove(context);
         }
     }
 
