@@ -10,10 +10,8 @@ import android.content.pm.PackageInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
-import android.view.WindowManager;
 
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
 
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
@@ -34,22 +32,14 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         }
     }
 
-    public static class KioskFragment extends PreferenceFragmentCompat {
+    public static class KioskFragment extends KeptPage {
         private Preference mApp;
         private Preference mInstall;
         private Preference mGrant;
         private Preference mOwner;
-        private boolean mBusy;
         private boolean mFollowing;
         private final Handler mHandler = new Handler(Looper.getMainLooper());
         private final Runnable mFollowOwner = this::followOwner;
-
-        @Override
-        public void onCreate(Bundle savedInstanceState) {
-            super.onCreate(savedInstanceState);
-            // A rotation must not lose a download that runs.
-            setRetainInstance(true);
-        }
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -163,9 +153,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         private void busy(boolean on) {
             mBusy = on;
             refresh();
-            if (getActivity() == null) return;
-            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            keepScreenOn();
         }
 
         /** Runs on the main thread, when the page is still there. */

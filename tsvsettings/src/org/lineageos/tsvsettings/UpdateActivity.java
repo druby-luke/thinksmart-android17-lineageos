@@ -24,12 +24,11 @@ import android.system.ErrnoException;
 import android.system.Os;
 import android.text.format.DateFormat;
 import android.util.Log;
-import android.view.WindowManager;
 
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.lifecycle.Lifecycle;
 import androidx.preference.Preference;
-import androidx.preference.PreferenceFragmentCompat;
 
 import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
@@ -111,6 +110,15 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         return SystemProperties.getLong("ro.build.date.utc", 0);
     }
 
+    // Of the activity and not of the page: a page that stays would not get the file after a rotation.
+    private final ActivityResultLauncher<String[]> mPicker = registerForActivityResult(
+            new ActivityResultContracts.OpenDocument(), this::onPicked);
+
+    private void onPicked(Uri uri) {
+        if (getSupportFragmentManager().findFragmentById(com.android.settingslib.collapsingtoolbar.R.id.content_frame)
+                instanceof UpdateFragment page) page.onPicked(uri);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -130,11 +138,11 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         }
     }
 
-    public static class UpdateFragment extends PreferenceFragmentCompat {
-        private final ActivityResultLauncher<String[]> mPicker = registerForActivityResult(
-                new ActivityResultContracts.OpenDocument(), this::onPicked);
+    public static class UpdateFragment extends KeptPage {
         private Preference mPick;
-        private boolean mBusy;
+        // The question that is open, also after a rotation, and its window.
+        private Runnable mQuestion;
+        private AlertDialog mDialog;
         // An update that was confirmed goes on without its page. A second one would delete the package of the first, and a page
         // that is opened later has to show how it goes and how it ended. Used on the main thread only.
         private static final ArrayList<UpdateFragment> sPages = new ArrayList<>();
@@ -144,9 +152,25 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
-            // A rotation must not lose a check that runs.
-            setRetainInstance(true);
             sPages.add(this);
+        }
+
+        @Override
+        public void onStart() {
+            super.onStart();
+            if (mQuestion != null) mQuestion.run();
+        }
+
+        @Override
+        public void onStop() {
+            // Its window goes with the activity. onStart() asks again.
+            closeDialog();
+            super.onStop();
+        }
+
+        private void closeDialog() {
+            if (mDialog != null) mDialog.dismiss();
+            mDialog = null;
         }
 
         @Override
@@ -164,7 +188,8 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             if (prefs(requireContext()).getLong(FAILED_ON, 0) == installedTime()) mPick.setSummary(R.string.update_failed);
             if (sStatus != null) busy(sInstalling, sStatus);
             mPick.setOnPreferenceClickListener(p -> {
-                if (!mBusy) mPicker.launch(new String[] {"application/zip", "application/octet-stream"});
+                if (!mBusy) ((UpdateActivity) requireActivity()).mPicker.launch(
+                        new String[] {"application/zip", "application/octet-stream"});
                 return true;
             });
         }
@@ -182,7 +207,11 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                         meta = metadata(in);
                     }
                     long time = check(meta);
-                    ui(() -> ask(app, uri, version(meta.getProperty("post-build-incremental", ""), time)));
+                    ui(() -> {
+                        mQuestion = () -> ask(app, uri, version(meta.getProperty("post-build-incremental", ""), time));
+                        // Not on a page that is stopped: onStart() asks then.
+                        if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) mQuestion.run();
+                    });
                 } catch (Refused e) {
                     ui(() -> busy(false, getString(e.text)));
                 } catch (Exception e) {
@@ -193,17 +222,23 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         }
 
         private void ask(Context app, Uri uri, String version) {
-            new AlertDialog.Builder(requireContext())
+            mDialog = new AlertDialog.Builder(requireContext())
                     .setTitle(R.string.update_ask_title)
                     .setMessage(getString(R.string.update_ask_text, version,
                             version(Build.VERSION.INCREMENTAL, installedTime())))
-                    .setPositiveButton(R.string.update_install, (d, w) -> install(app, uri))
+                    .setPositiveButton(R.string.update_install, (d, w) -> {
+                        mQuestion = null;
+                        closeDialog();
+                        install(app, uri);
+                    })
                     .setNegativeButton(android.R.string.cancel, (d, w) -> cancel())
                     .setOnCancelListener(d -> cancel())
                     .show();
         }
 
         private void cancel() {
+            mQuestion = null;
+            closeDialog();
             busy(false, getString(R.string.update_pick_summary));
         }
 
@@ -346,9 +381,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             mBusy = on;
             mPick.setEnabled(!on);
             mPick.setSummary(text);
-            if (getActivity() == null) return;
-            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            keepScreenOn();
         }
 
         /** Runs on the main thread, when the page is still there. */
