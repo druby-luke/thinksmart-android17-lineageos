@@ -66,7 +66,9 @@ adb shell setprop persist.sys.tsv.usb_host 1   # 0 returns to device mode
 ## Build and install
 
 - [Build the images](docs/building.md). Proprietary firmware is not included.
-- [Install or update over EDL](docs/flashing.md). OTA updates are not supported.
+- [Install over EDL](docs/flashing.md), and later update from a zip file in the settings of the device.
+  Never install a zip that `m otapackage` made: it has no lk2nd, and the device then only starts again through EDL.
+  There is no automatic update over the network.
 
 There's also an [experimental web-based EDL flasher](https://tsv.chrs.pw/)
 ([source code](https://github.com/salaman/tsv-flasher)).
