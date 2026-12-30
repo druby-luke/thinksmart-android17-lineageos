@@ -2,7 +2,7 @@
 > - **Upstream UBWC measured** (upstream fe4486d; since c16e311 enabled by the driver itself when the kernel reports the A506 UBWC mode, no property): same build, UBWC on vs off: WebView test page +16 % fps (page rate +12 %), GPU time per frame 12-30 % lower, app launches 3-5 % faster, display output pixel-identical. Upstream kernel patches come first (up to 0078 and 0080); ours are 0079 and 0081-0086 (0082 backs GEM objects with a huge-page tmpfs mount, 0086 fixes that mount helper's failure path; 0085 fixes the HS400 re-tune on sdhci-msm, which failed with or without CQE; with CQE that cost writes after a data error).
 > - **Open PRs at salaman, review versions** (each also on its own `pr/<name>-v2` branch): Mesa `0024` (small colour-restore batches in sysmem, A506 only, #27), `0025` (Gallium HUD on Android, #28), `0026` (UBWC for internal RGBA8 render targets, #29), `0027` (BO sub-allocation heaps, #31), `0028` (submit thread, #32); kernel `0079` (CPU latency request while the GPU is powered, value from the board DT `qcom,pm-qos-active-latency`, #30), `0081` + `0085` (eMMC CQE on the msm8953 SDCC v4 and the HS400 re-tune fix, #38), `0082` + `0086` (huge-page tmpfs for GEM objects, #41); kconfig `CONFIG_CGROUP_FAVOR_DYNMODS=y` (no RCU grace period on cgroup_mutex during app start, #44); frameworks/base `0002` and `dalvik.vm.usap_pool_enabled=true` (USAP pool, #40).
 > - **LineageOS lock 2026-12-05** (offered upstream as PR #23): `manifests/locked.xml` regenerated (86 projects moved). Two upstream patches dropped because LineageOS fixed the same thing (ffmpeg codec xml, unanchored flash LED rule); the others rebased.
-> - **Mic-mute button and camera slider as power button**, configurable in Settings > System > Buttons: `buttons/tsv-buttons` service (uinput KEY_POWER, EPOLLWAKEUP), `tsvsettings/`, `sepolicy/tsv_buttons.te`, kernel patch `0083` (gpio-keys `wakeup-source`). Opening the slider no longer launches the camera app.
+> - **Mic-mute button and camera slider as power button**, configurable in Settings > System > ThinkSmart buttons: `buttons/tsv-buttons` service (uinput KEY_POWER, EPOLLWAKEUP), `tsvsettings/`, `sepolicy/tsv_buttons.te`, kernel patch `0083` (gpio-keys `wakeup-source`). Opening the slider no longer launches the camera app.
 > - **Adreno 506 on a single GPU ring** (kernel `0084`, no preemption) against CP opcode lockups (PR #11 closed upstream; kept here).
 > - **Hardware composer**: layers that no plane can take are composed on the GPU on their own instead of the whole frame (drm_hwcomposer `0007`). The QSEED2 scaler is upstream's (kernel 0075-0077, drm_hwcomposer 0005/0006).
 > - **Memory and I/O**: MGLRU on, BFQ I/O scheduler for the eMMC (background I/O priorities take effect), a few unused desktop kernel features off (`kconfigs/thinksmart.config`, `config/init.thinksmart.rc`).
@@ -62,6 +62,15 @@ adb shell setprop persist.sys.tsv.usb_host 1   # 0 returns to device mode
   (DHCP and ping, throughput not measured) and a TP-Link 7-port hub. A mouse behind the TP-Link hub
   failed to enumerate (errors -32 and -71); the cause is unknown.
 - USB audio, cameras, Wi-Fi, Bluetooth and mobile data adapters are not set up.
+
+## Download
+
+[Releases of this fork](https://github.com/druby-luke/tsv-lineage/releases) hold a signed update zip, the images for a first
+installation and the source code of the parts whose licence asks for it. The [changelog](CHANGELOG.md) tells what is new.
+The firmware of Lenovo and Qualcomm is not in there: [you add it yourself, once](docs/flashing.md#add-the-firmware).
+
+This is unofficial: not made, checked or supported by LineageOS, Lenovo, Google or Qualcomm. Use it at your own risk, only on
+the CD-18781Y, and [back up the device](docs/flashing.md#back-up-the-device) first.
 
 ## Build and install
 

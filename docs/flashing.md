@@ -52,6 +52,10 @@ Do not restore another unit's OEM snapshot.
 | `metadata-wipe.img` | `oem`, 104,857,600 bytes | Fresh Android sparse ext4 for `/metadata` |
 | `recovery.img` | `recovery`, 33,554,432 bytes | Separately AVB1-signed recovery |
 
+A [release](https://github.com/druby-luke/tsv-lineage/releases) has these images in the zip whose name ends in `-install`.
+Unpack that one on the computer; the other zip is the update for a device that already runs a release. `EXPANDED.tsv` holds
+the expanded sizes and checksums of the wipe images.
+
 Use boot, system, and vendor images from the same build. The Android build's
 bare `boot.img` is not a complete boot image and must not be written directly.
 
@@ -61,25 +65,50 @@ The images hold no firmware of Lenovo or Qualcomm that cannot be shared. Without
 Wi-Fi, Bluetooth or hardware video, so add it **before** the first start of these images. It stays there with every
 later update; an update refuses to install when it is missing or damaged.
 
-First [extract the firmware](building.md#3-extract-firmware), from the backup of your own device if you can. Then put it
-on the `resource` partition. The tool only adds the directory `tsv/`; other files on the partition differ per device and
-stay as they are. Never format this partition and never write the image of another device.
-Run the tool from a checkout of this repository.
+You need Linux with `python3`, `e2fsprogs` and `mtools`, a checkout of this repository, and two files that you get yourself:
+
+- Lenovo's stock package `CD-18781Y.200628.084.zip` for this model (SHA-256:
+  `4356762c02e6d74ee4bb0ef83c9e4dba910453bb5f14fa3ac9ed321ec4bfa686`). It has every file that is needed, whatever
+  version your device came with. The [LineageOS 15.1 guide](https://github.com/pgale/lineage_15.1_Installation_TSV) uses it too.
+- The speaker tuning `tas5728m_dsp_lenovo_cd-18781y.bin`; [building.md](building.md#assemble-from-stock-releases) says where it is.
+
+Make a directory `private/` in the checkout and put both in it. The package has the vendor image in five pieces; the first commands
+put them together. Run everything from the checkout, with the device in EDL, and stop at the first error:
 
 ```sh
-edl r resource /private/resource.img
-tools/add-firmware.sh /private/resource.img /private/firmware /private/resource-new.img
-edl w resource /private/resource-new.img
+unzip private/CD-18781Y.200628.084.zip '*/image/*' -d private
+stock=private/CD-18781Y.200628.084/image
+truncate -s 402653184 private/stock-vendor.img
+for piece in 1:0 2:262344 3:266392 4:524288 5:528336; do
+  dd if="$stock/vendor_${piece%:*}.img" of=private/stock-vendor.img bs=512 seek="${piece#*:}" conv=notrunc
+done
+tools/extract-firmware.sh --stock "$stock/NON-HLOS.bin" private/stock-vendor.img \
+  private/tas5728m_dsp_lenovo_cd-18781y.bin private/firmware
+python3 tools/extract-fluence.py --stock-dsp "$stock/adspso.bin" private/stock-vendor.img private/firmware
+edl r resource private/resource.img
+tools/add-firmware.sh private/resource.img private/firmware private/resource-new.img &&
+  edl w resource private/resource-new.img
 ```
+
+The tool only adds the directory `tsv/`; other files on the partition differ per device and stay as they are. Never format
+this partition and never write the image of another device: for a second device, first move `resource.img` and
+`resource-new.img` of the previous one away, then start at `edl r resource`.
+
+Firmware from the `modem`, `vendor` and `dsp` partitions of your own device works only for some stock versions. Others have
+older call tuning, and `extract-fluence.py` refuses it. The mix of two versions in [building.md](building.md#3-extract-firmware)
+is accepted as well.
 
 `--allow-unknown` accepts firmware of a release that is not in [the lists](../config/). It never accepts another
 speaker tuning. Keep `resource.img` as the backup, and make it before the first start: Android repairs this file system
 when the device was not shut down cleanly.
 
-Is the firmware damaged, or do you want another release? The tool refuses an image that already has `tsv/`. Run it again
-with the `resource.img` you kept and write the result.
+Is the firmware damaged, or do you want another release? The tool refuses an image that already has `tsv/`. Move
+`resource-new.img` away (and `private/firmware` for another release), run it again with the `resource.img` you kept and write
+the result.
 
 ## Clean installation
+
+First [back up the device](#back-up-the-device) and [add the firmware](#add-the-firmware).
 
 **A clean install erases user data, cache, and Android metadata.** Write the
 three wipe images together. Use the supplied formatted images, not blank
@@ -92,8 +121,15 @@ edl w vendor vendor.img
 edl w userdata userdata-wipe.img
 edl w cache cache-wipe.img
 edl w oem metadata-wipe.img
+edl w recovery recovery.img
 edl w boot boot.img
 ```
+
+The recovery is what installs [updates from a file](#from-a-file-without-a-computer) later. It only accepts packages signed
+with the key of the system it was made with, so take it from the same image set.
+
+Then [verify the writes](#verify-the-writes) and leave EDL as described there. The section on updating is not for a first
+installation.
 
 ## Updating without wiping data
 
@@ -117,13 +153,17 @@ Devices that already have these images can install a signed update package: put 
 **Settings > System > Update from a file**. The device checks the package, restarts into recovery, checks the
 firmware and only then writes. Do not unplug the power until Android is back.
 
+The device only takes packages signed with the same key as the system on it. From a build with another key, such as one you
+built yourself, a release needs a [clean installation](#clean-installation): Android does not accept the
+apps and data of a system signed with another key. The installation also replaces the recovery, which checks the key as well.
+
 **Never install a zip that `m otapackage` made.** It holds the bare `boot.img` of the Android build, without lk2nd. The
 device then only starts again through EDL. The package needs the complete `boot.img` of 33,554,432 bytes.
 
-## Optional recovery
+## Recovery
 
-Recovery is not needed for normal boot. Only flash a recovery image whose boot
-behavior on this model has been confirmed:
+Recovery is not needed for normal boot, but it is for updates from a file. Only flash a recovery image whose boot
+behavior on this model has been confirmed, such as the one of a release:
 
 ```sh
 edl w recovery recovery.img
@@ -140,10 +180,17 @@ Read each written partition back before rebooting:
 edl r PARTITION /private/READBACK.img
 ```
 
-Compare raw-image readback hashes against `SHA256SUMS`.
-For userdata, cache, and metadata, hash only the expanded lengths recorded in
-the image set and compare against the expanded hashes, not the sparse-file
-hashes. The userdata partition has an unwritten tail beyond its filesystem.
+An image can be shorter than its partition, so compare only the length of the image:
+
+```sh
+head -c BYTES /private/READBACK.img | sha256sum
+```
+
+For `boot`, `system`, `vendor`, `recovery` and `resource`, `BYTES` is the size of the file you wrote (`stat -c %s FILE`), and the
+result has to equal the checksum of that file. For userdata, cache and metadata, the length and the checksum are
+in `EXPANDED.tsv`; the files themselves are sparse and have another checksum.
+
+Is everything equal? Then leave EDL with `edl reset`. The device starts Android.
 
 ## First boot
 
