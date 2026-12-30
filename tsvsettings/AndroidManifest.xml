@@ -90,6 +90,7 @@
         <activity
             android:name=".KioskActivity"
             android:label="@string/kiosk_title"
+            android:permission="android.permission.WRITE_SECURE_SETTINGS"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.android.settings.action.IA_SETTINGS" />
