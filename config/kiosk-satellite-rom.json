@@ -13,7 +13,8 @@
     "hasBattery": false,
     "disableImpeller": true,
     "legacyWebView": true,
-    "fixedMicCapture": true
+    "fixedMicCapture": true,
+    "micBaseGainDb": 12
   },
   "ota": {
     "enabled": true,
