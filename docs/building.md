@@ -228,6 +228,11 @@ For the experimental software echo cancellation build, export
 `THINKSMART_VOICE_AEC=true` before `lunch` and build `vendorimage`.
 Unset the variable for the standard build.
 
+A release gets its name as build number: export `BUILD_NUMBER=agile-alpaca-1` before `m`, always two lowercase words and
+a number. **Settings > System > Update from a file** then shows "Agile Alpaca 1"; it calls any other build a test build.
+Newer or older is decided by the build time, never by the name. Use a name for one build only (a rebuild needs a new one) and
+unset it afterwards: Android sees two builds with the same name as the same system and keeps its caches.
+
 Set the output paths and add Android's host tools to `PATH`. Use an output
 directory that does not already exist so the image set cannot pick up files
 from an earlier build:
