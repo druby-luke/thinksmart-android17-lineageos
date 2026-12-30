@@ -111,6 +111,11 @@
     <string name="kiosk_owner_users">Not possible while there is more than one user on this device.</string>
     <string name="kiosk_owner_unknown">No answer from Android yet. Open this page again later to see whether it worked.</string>
     <string name="kiosk_owner_failed">Android refused this. Nothing has changed.</string>
+    <string name="no_lock_title">Start without a lock screen</string>
+    <string name="no_lock_summary">After a power cut the device goes straight to the home screen or the kiosk app</string>
+    <string name="no_lock_pin">Not possible with a PIN, pattern or password. Remove that first in the security settings.</string>
+    <string name="stay_on_title">Keep the screen on</string>
+    <string name="stay_on_summary">The screen does not turn off by itself</string>
     <string name="kiosk_info_title">Good to know</string>
     <string name="kiosk_info_summary">You can take each permission away again in the settings of Android. Kiosk Satellite is made by jxlarrea and is not part of this system.</string>
 </resources>

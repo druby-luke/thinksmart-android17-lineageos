@@ -91,6 +91,11 @@
     <string name="kiosk_owner_users">Niet mogelijk zolang er meer dan één gebruiker op dit apparaat is.</string>
     <string name="kiosk_owner_unknown">Nog geen antwoord van Android. Open deze pagina later opnieuw om te zien of het gelukt is.</string>
     <string name="kiosk_owner_failed">Android heeft dit geweigerd. Er is niets veranderd.</string>
+    <string name="no_lock_title">Starten zonder vergrendelscherm</string>
+    <string name="no_lock_summary">Na een stroomstoring gaat het apparaat direct naar het startscherm of de kiosk-app</string>
+    <string name="no_lock_pin">Niet mogelijk met een pincode, patroon of wachtwoord. Verwijder die eerst bij de beveiligingsinstellingen.</string>
+    <string name="stay_on_title">Scherm aan laten</string>
+    <string name="stay_on_summary">Het scherm gaat niet vanzelf uit</string>
     <string name="kiosk_info_title">Goed om te weten</string>
     <string name="kiosk_info_summary">Je kunt elke toestemming weer intrekken in de instellingen van Android. Kiosk Satellite is gemaakt door jxlarrea en hoort niet bij dit systeem.</string>
 </resources>
