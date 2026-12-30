@@ -23,6 +23,7 @@ import android.provider.DocumentsContract;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.text.format.DateFormat;
+import android.text.format.Formatter;
 import android.util.Log;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -47,7 +48,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
- * Installs an update package that the user has put on the device: check, ask once, move it to
+ * Installs an update package that the user has put on the device, or a newer release from the internet: check, ask once, get it to
  * the place where the recovery reads it, check the signature and restart into the recovery.
  * Nothing on the system partitions changes before the restart.
  * This app runs as the system user, which has the RECOVERY permission: do not ask for it in the manifest. Android does
@@ -77,6 +78,18 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         return context.getSharedPreferences("update", Context.MODE_PRIVATE);
     }
 
+    /** On the main thread. */
+    static boolean installing() {
+        return UpdateFragment.sInstalling;
+    }
+
+    static String channel(Context context) {
+        // Low: no sound.
+        context.getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CHANNEL,
+                context.getString(R.string.update_title), NotificationManager.IMPORTANCE_LOW));
+        return CHANNEL;
+    }
+
     /** At every start of Android: say it when the recovery did not install the package. It gives no answer itself. */
     static void reportResult(Context context) {
         SharedPreferences prefs = prefs(context);
@@ -91,11 +104,8 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         if (!failed) return;
         Log.w(TAG, "the recovery did not install the update, see /cache/recovery/last_log");
         NotificationManager manager = context.getSystemService(NotificationManager.class);
-        // Low: no sound.
-        manager.createNotificationChannel(new NotificationChannel(CHANNEL, context.getString(R.string.update_title),
-                NotificationManager.IMPORTANCE_LOW));
         String text = context.getString(R.string.update_failed);
-        manager.notify(NOTIFICATION, new Notification.Builder(context, CHANNEL)
+        manager.notify(NOTIFICATION, new Notification.Builder(context, channel(context))
                 .setSmallIcon(R.drawable.ic_update)
                 .setContentTitle(context.getString(R.string.update_failed_title))
                 .setContentText(text)
@@ -106,7 +116,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                 .build());
     }
 
-    private static long installedTime() {
+    static long installedTime() {
         return SystemProperties.getLong("ro.build.date.utc", 0);
     }
 
@@ -130,7 +140,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
     }
 
     /** A refusal with a text for the user. */
-    private static class Refused extends Exception {
+    static class Refused extends Exception {
         final int text;
 
         Refused(int text) {
@@ -138,8 +148,43 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         }
     }
 
+    /** Gets the package to its place. */
+    private interface Fetch {
+        void run() throws Exception;
+    }
+
+    static Properties metadata(InputStream in) throws IOException, Refused {
+        Properties meta = new Properties();
+        if (in == null) throw new IOException("no stream");
+        ZipInputStream zip = new ZipInputStream(in);
+        ZipEntry entry = zip.getNextEntry();
+        if (entry == null || !METADATA.equals(entry.getName())) throw new Refused(R.string.update_no_package);
+        for (String line : new String(zip.readNBytes(1 << 16), StandardCharsets.UTF_8).split("\n")) {
+            int i = line.indexOf('=');
+            if (i > 0) meta.setProperty(line.substring(0, i), line.substring(i + 1).trim());
+        }
+        return meta;
+    }
+
+    /** Returns the build time of a package for this device, in seconds. */
+    static long buildTime(Properties meta) throws Refused {
+        if (!Build.DEVICE.equals(meta.getProperty("pre-device"))) throw new Refused(R.string.update_other_device);
+        try {
+            return Long.parseLong(meta.getProperty("post-timestamp", ""));
+        } catch (NumberFormatException e) {
+            throw new Refused(R.string.update_no_package);
+        }
+    }
+
+    private static long check(Properties meta) throws Refused {
+        long time = buildTime(meta);
+        if (time < installedTime()) throw new Refused(R.string.update_older);
+        return time;
+    }
+
     public static class UpdateFragment extends KeptPage {
         private Preference mPick;
+        private Preference mOnline;
         // The question that is open, also after a rotation, and its window.
         private Runnable mQuestion;
         private AlertDialog mDialog;
@@ -148,6 +193,8 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         private static final ArrayList<UpdateFragment> sPages = new ArrayList<>();
         private static boolean sInstalling;
         private static String sStatus;
+        /** The status belongs to the row for the internet, not to the row for a file. */
+        private static boolean sFromInternet;
 
         @Override
         public void onCreate(Bundle savedInstanceState) {
@@ -186,7 +233,14 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             installed.setSummary(version(Build.VERSION.INCREMENTAL, installedTime()));
             mPick = findPreference("update_pick");
             if (prefs(requireContext()).getLong(FAILED_ON, 0) == installedTime()) mPick.setSummary(R.string.update_failed);
-            if (sStatus != null) busy(sInstalling, sStatus);
+            mOnline = findPreference("update_online");
+            // Of an update that ended together with its process.
+            if (!sInstalling) deleteCopy();
+            if (sStatus != null) busy(sFromInternet, sInstalling, sStatus);
+            mOnline.setOnPreferenceClickListener(p -> {
+                if (!mBusy) look();
+                return true;
+            });
             mPick.setOnPreferenceClickListener(p -> {
                 if (!mBusy) ((UpdateActivity) requireActivity()).mPicker.launch(
                         new String[] {"application/zip", "application/octet-stream"});
@@ -197,7 +251,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         private void onPicked(Uri uri) {
             if (uri == null || mBusy || sInstalling) return;
             sStatus = null;
-            busy(true, getString(R.string.update_checking));
+            busy(false, true, getString(R.string.update_checking));
             Context app = requireContext().getApplicationContext();
             new Thread(() -> {
                 try {
@@ -208,71 +262,79 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                     }
                     long time = check(meta);
                     ui(() -> {
-                        mQuestion = () -> ask(app, uri, version(meta.getProperty("post-build-incremental", ""), time));
-                        // Not on a page that is stopped: onStart() asks then.
-                        if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) mQuestion.run();
+                        String version = version(meta.getProperty("post-build-incremental", ""), time);
+                        question(() -> ask(false, getString(R.string.update_ask_text, version,
+                                version(Build.VERSION.INCREMENTAL, installedTime())),
+                                () -> install(app, null, () -> move(app, uri))));
                     });
                 } catch (Refused e) {
-                    ui(() -> busy(false, getString(e.text)));
+                    ui(() -> busy(false, false, getString(e.text)));
                 } catch (Exception e) {
                     Log.e(TAG, "update file not readable", e);
-                    ui(() -> busy(false, getString(R.string.update_unreadable)));
+                    ui(() -> busy(false, false, getString(R.string.update_unreadable)));
                 }
             }, "tsv-update").start();
         }
 
-        private void ask(Context app, Uri uri, String version) {
+        /** Looks for a newer release. */
+        private void look() {
+            if (sInstalling) return;
+            sStatus = null;
+            busy(true, true, getString(R.string.update_looking));
+            Context app = requireContext().getApplicationContext();
+            new Thread(() -> {
+                try {
+                    OnlineUpdate.Release release = OnlineUpdate.find(app);
+                    ui(() -> {
+                        if (release == null) {
+                            busy(true, false, getString(R.string.update_newest));
+                            return;
+                        }
+                        question(() -> ask(true, getString(R.string.update_online_ask_text,
+                                version(release.number(), release.time()), version(Build.VERSION.INCREMENTAL, installedTime()),
+                                Formatter.formatShortFileSize(app, release.size())),
+                                () -> install(app, release)));
+                    });
+                } catch (Refused e) {
+                    ui(() -> busy(true, false, getString(e.text)));
+                } catch (Exception e) {
+                    Log.w(TAG, "no answer about a new version", e);
+                    ui(() -> busy(true, false, getString(R.string.update_no_answer)));
+                }
+            }, "tsv-update").start();
+        }
+
+        private void question(Runnable question) {
+            mQuestion = question;
+            // Not on a page that is stopped: onStart() asks then.
+            if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.STARTED)) mQuestion.run();
+        }
+
+        private void ask(boolean online, String text, Runnable yes) {
             mDialog = new AlertDialog.Builder(requireContext())
                     .setTitle(R.string.update_ask_title)
-                    .setMessage(getString(R.string.update_ask_text, version,
-                            version(Build.VERSION.INCREMENTAL, installedTime())))
+                    .setMessage(text)
                     .setPositiveButton(R.string.update_install, (d, w) -> {
                         mQuestion = null;
                         closeDialog();
-                        install(app, uri);
+                        yes.run();
                     })
-                    .setNegativeButton(android.R.string.cancel, (d, w) -> cancel())
-                    .setOnCancelListener(d -> cancel())
+                    .setNegativeButton(android.R.string.cancel, (d, w) -> cancel(online))
+                    .setOnCancelListener(d -> cancel(online))
                     .show();
         }
 
-        private void cancel() {
+        private void cancel(boolean online) {
             mQuestion = null;
             closeDialog();
-            busy(false, getString(R.string.update_pick_summary));
-        }
-
-        private static Properties metadata(InputStream in) throws IOException, Refused {
-            Properties meta = new Properties();
-            if (in == null) throw new IOException("no stream");
-            ZipInputStream zip = new ZipInputStream(in);
-            ZipEntry entry = zip.getNextEntry();
-            if (entry == null || !METADATA.equals(entry.getName())) throw new Refused(R.string.update_no_package);
-            for (String line : new String(zip.readNBytes(1 << 16), StandardCharsets.UTF_8).split("\n")) {
-                int i = line.indexOf('=');
-                if (i > 0) meta.setProperty(line.substring(0, i), line.substring(i + 1).trim());
-            }
-            return meta;
-        }
-
-        /** Returns the build time of the package, in seconds. */
-        private static long check(Properties meta) throws Refused {
-            if (!Build.DEVICE.equals(meta.getProperty("pre-device"))) throw new Refused(R.string.update_other_device);
-            long time;
-            try {
-                time = Long.parseLong(meta.getProperty("post-timestamp", ""));
-            } catch (NumberFormatException e) {
-                throw new Refused(R.string.update_no_package);
-            }
-            if (time < installedTime()) throw new Refused(R.string.update_older);
-            return time;
+            busy(online, false, getString(online ? R.string.update_online_summary : R.string.update_pick_summary));
         }
 
         /**
          * Moves the file: /data has no room for a package twice. Takes the last piece of the file each time and then cuts
          * it off, so that only one piece is there twice. A file that cannot be changed is copied.
          */
-        private void move(Context app, Uri uri) throws IOException, Refused {
+        private static void move(Context app, Uri uri) throws IOException, Refused {
             deleteCopy();
             ParcelFileDescriptor fd;
             boolean move = true;
@@ -312,7 +374,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                     }
                     end = start;
                     int percent = (int) ((size - end) * 100 / size);
-                    status(true, app.getString(R.string.update_copying, percent));
+                    status(false, true, app.getString(R.string.update_copying, percent));
                 }
             }
             if (move) {
@@ -324,63 +386,87 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             }
         }
 
-        private void install(Context app, Uri uri) {
-            if (sInstalling) {
-                busy(true, null);
-                return;
-            }
+        private static void install(Context app, OnlineUpdate.Release release) {
+            install(app, release, () -> {
+                deleteCopy();
+                try {
+                    OnlineUpdate.download(release, PACKAGE, RESERVE,
+                            percent -> status(true, true, app.getString(R.string.update_downloading, percent)));
+                } catch (IOException e) {
+                    Log.w(TAG, "download", e);
+                    throw new Refused(R.string.update_no_download);
+                }
+            });
+        }
+
+        /** Gets the package, checks it and restarts into the recovery. One at a time. On the main thread. A file has no release. */
+        private static void install(Context app, OnlineUpdate.Release release, Fetch fetch) {
+            if (sInstalling) return;
             sInstalling = true;
-            status(true, getString(R.string.update_checking));
+            boolean online = release != null;
+            status(online, true, online ? app.getString(R.string.update_downloading, 0) : app.getString(R.string.update_checking));
+            UpdateKeeper.start(app);
             new Thread(() -> {
                 // The result of an earlier update must not stay while this one runs.
                 prefs(app).edit().clear().apply();
                 app.getSystemService(NotificationManager.class).cancel(NOTIFICATION);
                 try {
-                    move(app, uri);
-                    status(true, app.getString(R.string.update_checking));
+                    fetch.run();
+                    status(online, true, app.getString(online ? R.string.update_verifying : R.string.update_checking));
                     RecoverySystem.verifyPackage(PACKAGE, null, null);
                     // Again, now that the signature is known to be good.
                     long time;
                     try (InputStream in = new FileInputStream(PACKAGE)) {
-                        time = check(metadata(in));
+                        Properties meta = metadata(in);
+                        time = check(meta);
+                        // A good signature is not enough: an older release has one too.
+                        if (online && (time != release.time()
+                                || !release.number().equals(meta.getProperty("post-build-incremental")))) {
+                            throw new Refused(R.string.update_other_release);
+                        }
                     }
-                    status(true, app.getString(R.string.update_starting));
+                    status(online, true, app.getString(R.string.update_starting));
                     prefs(app).edit().clear().putLong(FROM, installedTime()).putLong(TO, time).commit();
                     // Prepares the package during the shutdown and restarts into the recovery.
                     RecoverySystem.installPackage(app, PACKAGE);
                 } catch (Refused e) {
                     deleteCopy();
-                    status(false, app.getString(e.text));
+                    status(online, false, app.getString(e.text));
                 } catch (GeneralSecurityException e) {
                     Log.w(TAG, "signature", e);
                     deleteCopy();
-                    status(false, app.getString(R.string.update_not_signed));
+                    status(online, false, app.getString(R.string.update_not_signed));
                 } catch (Exception e) {
                     Log.e(TAG, "update not started", e);
                     prefs(app).edit().clear().commit();
                     deleteCopy();
-                    status(false, app.getString(R.string.update_not_started));
+                    status(online, false, app.getString(R.string.update_not_started));
                 }
             }, "tsv-update").start();
         }
 
         /** How the update goes, on every page that is open now. */
-        private static void status(boolean installing, String text) {
+        private static void status(boolean online, boolean installing, String text) {
             new Handler(Looper.getMainLooper()).post(() -> {
                 sInstalling = installing;
+                sFromInternet = online;
                 sStatus = text;
-                for (UpdateFragment page : sPages) page.busy(installing, text);
+                if (!installing) UpdateKeeper.stop();
+                for (UpdateFragment page : sPages) page.busy(online, installing, text);
             });
         }
 
-        private void busy(boolean on, String text) {
+        private void busy(boolean online, boolean on, String text) {
             if (sInstalling) {
+                online = sFromInternet;
                 on = true;
                 text = sStatus;
             }
             mBusy = on;
             mPick.setEnabled(!on);
-            mPick.setSummary(text);
+            mOnline.setEnabled(!on);
+            (online ? mOnline : mPick).setSummary(text);
+            (online ? mPick : mOnline).setSummary(online ? R.string.update_pick_summary : R.string.update_online_summary);
             keepScreenOn();
         }
 

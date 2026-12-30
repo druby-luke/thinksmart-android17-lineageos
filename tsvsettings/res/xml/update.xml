@@ -5,6 +5,10 @@
         android:title="@string/update_installed_title"
         android:selectable="false" />
     <Preference
+        android:key="update_online"
+        android:title="@string/update_online_title"
+        android:summary="@string/update_online_summary" />
+    <Preference
         android:key="update_pick"
         android:title="@string/update_pick_title"
         android:summary="@string/update_pick_summary" />

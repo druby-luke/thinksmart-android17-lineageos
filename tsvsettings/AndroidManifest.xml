@@ -5,6 +5,9 @@
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SYSTEM_EXEMPTED" />
 
     <!-- Sent by the system (frameworks/base patch 0007); no other app may send it. -->
     <protected-broadcast android:name="me.jxl.kiosk_satellite.rom.PRIVACY_STATE_CHANGED" />
@@ -12,6 +15,7 @@
     <application
         android:label="@string/app_name"
         android:icon="@drawable/ic_buttons"
+        android:usesCleartextTraffic="true"
         android:theme="@style/Theme.SubSettingsBase">
 
         <!-- First boot: Remove animations on by default (see BootReceiver). -->
@@ -104,6 +108,11 @@
             <meta-data android:name="com.android.settings.icon"
                 android:resource="@drawable/ic_kiosk" />
         </activity>
+
+        <service
+            android:name=".UpdateKeeper"
+            android:exported="false"
+            android:foregroundServiceType="systemExempted" />
 
         <service
             android:name=".PerformanceTileService"
