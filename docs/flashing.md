@@ -55,6 +55,30 @@ Do not restore another unit's OEM snapshot.
 Use boot, system, and vendor images from the same build. The Android build's
 bare `boot.img` is not a complete boot image and must not be written directly.
 
+## Add the firmware
+
+The images hold no firmware of Lenovo or Qualcomm that cannot be shared. Without it, Android has no graphics, sound,
+Wi-Fi, Bluetooth or hardware video, so add it **before** the first start of these images. It stays there with every
+later update.
+
+First [extract the firmware](building.md#3-extract-firmware), from the backup of your own device if you can. Then put it
+on the `resource` partition. The tool only adds the directory `tsv/`; other files on the partition differ per device and
+stay as they are. Never format this partition and never write the image of another device.
+Run the tool from a checkout of this repository.
+
+```sh
+edl r resource /private/resource.img
+tools/add-firmware.sh /private/resource.img /private/firmware /private/resource-new.img
+edl w resource /private/resource-new.img
+```
+
+`--allow-unknown` accepts firmware of a release that is not in [the lists](../config/). It never accepts another
+speaker tuning. Keep `resource.img` as the backup, and make it before the first start: Android repairs this file system
+when the device was not shut down cleanly.
+
+Is the firmware damaged, or do you want another release? The tool refuses an image that already has `tsv/`. Run it again
+with the `resource.img` you kept and write the result.
+
 ## Clean installation
 
 **A clean install erases user data, cache, and Android metadata.** Write the
@@ -74,7 +98,12 @@ edl w boot boot.img
 ## Updating without wiping data
 
 Updates preserve userdata, cache, and the existing ext4 filesystem on OEM.
-The prepared `boot.img` also writes lk2nd. Write only these three images:
+The prepared `boot.img` also writes lk2nd. Write only the three images below.
+
+**The first update from a build that had the firmware in the vendor image** needs one step before that: read `vendor` and
+`resource`, [extract the firmware](building.md#reuse-a-mixed-profile-vendor-image) and
+[the Fluence files](building.md#add-the-private-fluence-firmware) from that vendor image and [add them](#add-the-firmware).
+After writing the new vendor image they are gone from there, and Android starts without graphics, sound and Wi-Fi.
 
 ```sh
 edl w system system.img

@@ -85,7 +85,11 @@ only after confirming the affected project has no local changes.
 
 For release builds, use the [mixed 211116.114 profile](../config/firmware-CD_18781Y.211116.114-v111-adsp-wifi.sha256).
 Assemble it from two stock releases or extract it from a vendor image that
-already contains the mixed profile. Keep firmware inputs and built vendor images private.
+already contains the mixed profile: one made before the firmware moved out of the
+images. Newer vendor images hold only links. Keep the firmware private.
+
+The firmware is not part of the images. It goes on the `resource` partition of the device, once, with
+[`tools/add-firmware.sh`](flashing.md#add-the-firmware). `m` does not need it.
 
 With Docker, keep inputs in this checkout's `private/` directory. In the build
 shell, set:
@@ -144,20 +148,20 @@ bash "$DEVICE/tools/extract-firmware.sh" --stock \
 ```
 
 Once both extractions succeed, use V114 as the base and take the ADSP files and
-Wi-Fi firmware from V111. Leave `$DEVICE/firmware` absent until this step:
+Wi-Fi firmware from V111. Leave `$PRIVATE/firmware` absent until this step:
 
 ```sh
-test ! -e "$DEVICE/firmware" &&
-  cp -a "$PRIVATE/firmware-v114" "$DEVICE/firmware" &&
-  cp "$PRIVATE/firmware-v111"/adsp.* "$DEVICE/firmware/" &&
+test ! -e "$PRIVATE/firmware" &&
+  cp -a "$PRIVATE/firmware-v114" "$PRIVATE/firmware" &&
+  cp "$PRIVATE/firmware-v111"/adsp.* "$PRIVATE/firmware/" &&
   cp "$PRIVATE/firmware-v111/ath10k/QCA9379/hw1.0/firmware-sdio-5.bin" \
-    "$DEVICE/firmware/ath10k/QCA9379/hw1.0/"
+    "$PRIVATE/firmware/ath10k/QCA9379/hw1.0/"
 ```
 
 ### Reuse a mixed-profile vendor image
 
 Instead of assembling from stock, use a raw vendor image from a build known to
-contain the mixed profile. To read it from a running device, use root ADB
+contain the mixed profile. To read it from a device that runs such a build, use root ADB
 with `/vendor` mounted read-only. On the host, from this checkout:
 
 ```sh
@@ -169,7 +173,7 @@ In the build shell, extract the firmware:
 
 ```sh
 bash "$DEVICE/tools/extract-firmware.sh" --android-vendor \
-  "$PRIVATE/vendor.img" "$DEVICE/firmware"
+  "$PRIVATE/vendor.img" "$PRIVATE/firmware"
 ```
 
 ### Verify the release profile
@@ -177,12 +181,12 @@ bash "$DEVICE/tools/extract-firmware.sh" --android-vendor \
 Check the firmware tree before adding Fluence:
 
 ```sh
-(cd "$DEVICE" && cd firmware && sha256sum --check \
-  ../config/firmware-CD_18781Y.211116.114-v111-adsp-wifi.sha256)
+(cd "$PRIVATE/firmware" && sha256sum --check \
+  "$OLDPWD/$DEVICE"/config/firmware-CD_18781Y.211116.114-v111-adsp-wifi.sha256)
 ```
 
 For a comparison build, you can extract a single stock release directly to
-`$DEVICE/firmware`. The [stock checksum sets](../config/) list the known
+`$PRIVATE/firmware`. The [stock checksum sets](../config/) list the known
 profiles. To try an unlisted version, put `--allow-unknown` before `--stock`
 or `--android-vendor`. This accepts an unknown set with a warning; required
 files and the calibrated speaker checksum still have to pass. It does not
@@ -190,18 +194,18 @@ establish compatibility.
 
 ### Add the private Fluence firmware
 
-Fluence is included in the standard build. Use a raw stock Android vendor
+The speech recognition and call routes need this firmware. Use a raw stock Android vendor
 image and Lenovo's `adspso.bin` (or read `dsp` with `edl r dsp private/dsp.img`)
 as the inputs below. Move any existing
-`$DEVICE/firmware/thinksmart/fluence` directory aside first; the extractor
+`$PRIVATE/firmware/thinksmart/fluence` directory aside first; the extractor
 will not overwrite it.
 
 ```sh
 python3 "$DEVICE/tools/extract-fluence.py" --stock-dsp "$PRIVATE/dsp.img" \
-  "$PRIVATE/stock-vendor.img" "$DEVICE/firmware"
+  "$PRIVATE/stock-vendor.img" "$PRIVATE/firmware"
 ```
 
-To reuse the packaged files from a private vendor image with both Fluence
+To reuse the packaged files from an older private vendor image with both Fluence
 routes, pass that image and omit `--stock-dsp`. For older or recognition-only
 vendor images, use the stock inputs. The extractor requires matching hashes.
 See [Fluence audio](../audio/fluence/README.md) for runtime behavior and diagnostics.

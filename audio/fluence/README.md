@@ -1,6 +1,6 @@
 # ThinkSmart Fluence audio
 
-The ADSP listener serves two signed Lenovo modules from the read-only vendor
+The ADSP listener serves two signed Lenovo modules from the read-only firmware
 partition. It does not process audio samples. See the [build guide](../../docs/building.md#add-the-private-fluence-firmware)
 for the firmware inputs and extraction command.
 

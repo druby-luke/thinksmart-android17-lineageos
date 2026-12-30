@@ -297,11 +297,11 @@ static int invoke(int fd, uint32_t handle, uint32_t scalar, const void *args)
 
 int main(void)
 {
-    root = open("/vendor/firmware/thinksmart/fluence",
+    root = open("/vendor/tsv_firmware/tsv/thinksmart/fluence",
                 O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
     struct statvfs mount;
     if (root < 0 || fstatvfs(root, &mount) || !(mount.f_flag & ST_RDONLY)) {
-        ALOGE("Expected packaged Fluence firmware on a read-only vendor partition");
+        ALOGE("Expected packaged Fluence firmware on a read-only firmware partition");
         return 1;
     }
     int fd = open("/dev/thinksmart-adsp-listener", O_RDWR | O_CLOEXEC | O_NOFOLLOW);

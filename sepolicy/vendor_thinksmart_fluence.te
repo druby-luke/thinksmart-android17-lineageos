@@ -10,6 +10,8 @@ init_daemon_domain(vendor_thinksmart_fluence)
 allow vendor_thinksmart_fluence vendor_thinksmart_adsp_device:chr_file { getattr open read write ioctl };
 allowxperm vendor_thinksmart_fluence vendor_thinksmart_adsp_device:chr_file ioctl { 0x5203 0x5204 };
 allow vendor_thinksmart_fluence vendor_firmware_file:dir search;
+# The top directory of the resource partition has a label of the maker that this system does not know.
+allow vendor_thinksmart_fluence unlabeled:dir search;
 r_dir_file(vendor_thinksmart_fluence, vendor_thinksmart_fluence_file)
 set_prop(vendor_thinksmart_fluence, vendor_thinksmart_fluence_ready_prop)
 set_prop(vendor_init, vendor_thinksmart_fluence_enabled_prop)
