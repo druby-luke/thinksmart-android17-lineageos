@@ -204,6 +204,12 @@ PRODUCT_VENDOR_PROPERTIES += \
 
 include $(DEVICE_PATH)/config/firmware-files.mk
 
+# The GPU microcode a530_*.fw is from linux-firmware, whose licence asks for its text next to the files. LineageOS does not
+# put it in the licence list of the image.
+PRODUCT_COPY_FILES += \
+    $(DEVICE_PATH)/LICENSES/linux-firmware-qcom.txt:$(TARGET_COPY_OUT_VENDOR)/etc/licenses/linux-firmware-qcom.txt \
+    $(DEVICE_PATH)/LICENSES/linux-firmware-qcom-NOTICE.txt:$(TARGET_COPY_OUT_VENDOR)/etc/licenses/linux-firmware-qcom-NOTICE.txt
+
 # Faster app starts on the Cortex-A53 cores: compile system_server fully at build time. Settings is preopted
 # speed-profile from its startup profile (packages/apps/Settings patch), which gives it an app image. Installed apps
 # keep the default speed-profile: with "speed" they install 5 to 6 times slower and start slower for good, because
