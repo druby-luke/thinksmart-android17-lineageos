@@ -132,7 +132,7 @@ PRODUCT_SYSTEM_PROPERTIES += \
     debug.renderengine.backend=skiagl \
     ro.kiosk_satellite.legacy_renderer=1 \
     ro.kiosk_satellite.rom.version=24.0-$(shell date -u +%Y%m%d) \
-    ro.sf.lcd_density=160 \
+    ro.sf.lcd_density=186 \
     persist.sys.zram_enabled=1 \
     sys.use_memfd=true
 
