@@ -4,7 +4,13 @@
 package org.lineageos.tsvsettings;
 
 import android.app.AlertDialog;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -55,10 +61,53 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
     private static final long PIECE = 32L << 20;
     /** Left free on /data. */
     private static final long RESERVE = 200L << 20;
+    private static final String CHANNEL = "update";
+    private static final int NOTIFICATION = 1;
+    /** Build times: of the version that starts an update, of the package, and of the version that an update did not replace. */
+    private static final String FROM = "from";
+    private static final String TO = "to";
+    private static final String FAILED_ON = "failed_on";
 
     /** Removes the package: when it is refused, and at every start of Android. */
     static void deleteCopy() {
         if (PACKAGE.exists() && !PACKAGE.delete()) Log.w(TAG, "could not delete " + PACKAGE);
+    }
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getSharedPreferences("update", Context.MODE_PRIVATE);
+    }
+
+    /** At every start of Android: say it when the recovery did not install the package. It gives no answer itself. */
+    static void reportResult(Context context) {
+        SharedPreferences prefs = prefs(context);
+        long from = prefs.getLong(FROM, 0);
+        long to = prefs.getLong(TO, 0);
+        if (from == 0) return;
+        SharedPreferences.Editor edit = prefs.edit().clear();
+        // With the same version again there is no way to tell.
+        boolean failed = from != to && installedTime() == from;
+        if (failed) edit.putLong(FAILED_ON, from);
+        edit.apply();
+        if (!failed) return;
+        Log.w(TAG, "the recovery did not install the update, see /cache/recovery/last_log");
+        NotificationManager manager = context.getSystemService(NotificationManager.class);
+        // Low: no sound.
+        manager.createNotificationChannel(new NotificationChannel(CHANNEL, context.getString(R.string.update_title),
+                NotificationManager.IMPORTANCE_LOW));
+        String text = context.getString(R.string.update_failed);
+        manager.notify(NOTIFICATION, new Notification.Builder(context, CHANNEL)
+                .setSmallIcon(R.drawable.ic_update)
+                .setContentTitle(context.getString(R.string.update_failed_title))
+                .setContentText(text)
+                .setStyle(new Notification.BigTextStyle().bigText(text))
+                .setContentIntent(PendingIntent.getActivity(context, 0, new Intent(context, UpdateActivity.class),
+                        PendingIntent.FLAG_IMMUTABLE))
+                .setAutoCancel(true)
+                .build());
+    }
+
+    private static long installedTime() {
+        return SystemProperties.getLong("ro.build.date.utc", 0);
     }
 
     @Override
@@ -99,6 +148,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             Preference installed = findPreference("update_installed");
             installed.setSummary(date(installedTime()));
             mPick = findPreference("update_pick");
+            if (prefs(requireContext()).getLong(FAILED_ON, 0) == installedTime()) mPick.setSummary(R.string.update_failed);
             mPick.setOnPreferenceClickListener(p -> {
                 if (!mBusy) mPicker.launch(new String[] {"application/zip", "application/octet-stream"});
                 return true;
@@ -224,15 +274,20 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
 
         private void install(Context app, Uri uri) {
             new Thread(() -> {
+                // The result of an earlier update must not stay while this one runs.
+                prefs(app).edit().clear().apply();
+                app.getSystemService(NotificationManager.class).cancel(NOTIFICATION);
                 try {
                     move(app, uri);
                     ui(() -> mPick.setSummary(R.string.update_checking));
                     RecoverySystem.verifyPackage(PACKAGE, null, null);
                     // Again, now that the signature is known to be good.
+                    long time;
                     try (InputStream in = new FileInputStream(PACKAGE)) {
-                        check(metadata(in));
+                        time = check(metadata(in));
                     }
                     ui(() -> mPick.setSummary(R.string.update_starting));
+                    prefs(app).edit().clear().putLong(FROM, installedTime()).putLong(TO, time).commit();
                     // Prepares the package during the shutdown and restarts into the recovery.
                     RecoverySystem.installPackage(app, PACKAGE);
                 } catch (Refused e) {
@@ -244,6 +299,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                     ui(() -> busy(false, getString(R.string.update_not_signed)));
                 } catch (Exception e) {
                     Log.e(TAG, "update not started", e);
+                    prefs(app).edit().clear().commit();
                     deleteCopy();
                     ui(() -> busy(false, getString(R.string.update_not_started)));
                 }
@@ -264,10 +320,6 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (isAdded()) r.run();
             });
-        }
-
-        private static long installedTime() {
-            return SystemProperties.getLong("ro.build.date.utc", 0);
         }
 
         private String date(long seconds) {

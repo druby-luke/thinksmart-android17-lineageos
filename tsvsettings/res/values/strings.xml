@@ -54,6 +54,8 @@
     <string name="update_no_space">Not enough free space for the update. Nothing has changed.</string>
     <string name="update_unreadable">The file could not be read. Nothing has changed.</string>
     <string name="update_not_started">The update could not be started. The installed version has not changed. Put the file on the device again.</string>
+    <string name="update_failed_title">Update not installed</string>
+    <string name="update_failed">The last update was not installed. The installed version is still the same. The device may not have the firmware files that the update needs; the installation guide tells how to add them. To try again, put the file on the device again.</string>
     <string name="update_ask_title">Install this update?</string>
     <string name="update_ask_text">New: %1$s\nInstalled: %2$s\n\nThe device restarts now. Leave the power connected. The file is removed afterwards.</string>
     <string name="update_install">Install</string>
