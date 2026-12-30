@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+    <com.android.settingslib.widget.MainSwitchPreference
+        android:key="usb_host"
+        android:title="@string/usb_switch_title"
+        android:persistent="false" />
+    <Preference
+        android:key="usb_power"
+        android:title="@string/usb_power_title"
+        android:summary="@string/usb_power_summary"
+        android:selectable="false" />
+    <Preference
+        android:key="usb_warning"
+        android:title="@string/usb_warning_title"
+        android:summary="@string/usb_warning_summary"
+        android:selectable="false" />
+    <Preference
+        android:key="usb_adb"
+        android:title="@string/usb_adb_title"
+        android:summary="@string/usb_adb_summary"
+        android:selectable="false" />
+</PreferenceScreen>

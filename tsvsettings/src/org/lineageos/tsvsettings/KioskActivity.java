@@ -24,6 +24,8 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        // As Android does on its own pages for this: no other app may cover the questions.
+        getWindow().setHideOverlayWindows(true);
         if (savedInstanceState == null) {
             getSupportFragmentManager().beginTransaction()
                     .replace(com.android.settingslib.collapsingtoolbar.R.id.content_frame,
@@ -38,6 +40,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         private Preference mGrant;
         private Preference mOwner;
         private boolean mBusy;
+        private boolean mFollowing;
 
         @Override
         public void onCreate(Bundle savedInstanceState) {
@@ -52,7 +55,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             mApp = findPreference("kiosk_app");
             mInstall = findPreference("kiosk_install");
             mInstall.setOnPreferenceClickListener(p -> {
-                install();
+                askInstall();
                 return true;
             });
             mOwner = findPreference("kiosk_owner");
@@ -70,7 +73,26 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         @Override
         public void onResume() {
             super.onResume();
+            KioskInstaller.cleanUp(requireContext());
             refresh();
+            if (!mBusy && (mFollowing || KioskInstaller.running())) follow();
+        }
+
+        /** An install that another copy of this page started. */
+        private void follow() {
+            if (!isResumed()) return;
+            refresh();
+            if (!KioskInstaller.running()) {
+                mFollowing = false;
+                int failure = KioskInstaller.failure();
+                mInstall.setSummary(failure != 0 ? failure : R.string.kiosk_install_summary);
+                return;
+            }
+            mFollowing = true;
+            mInstall.setSummary(R.string.kiosk_grant_busy);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> {
+                if (isAdded()) follow();
+            }, 1000);
         }
 
         private void refresh() {
@@ -80,11 +102,12 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             mApp.setSummary(info == null ? getString(R.string.kiosk_app_missing)
                     : official ? info.versionName : getString(R.string.kiosk_app_unofficial));
             // Later versions are up to the app, which updates itself.
-            mInstall.setVisible(info == null || mBusy);
-            mInstall.setEnabled(!mBusy);
-            mGrant.setEnabled(official && !mBusy);
+            boolean busy = mBusy || KioskInstaller.running();
+            mInstall.setVisible(info == null || busy);
+            mInstall.setEnabled(!busy);
+            mGrant.setEnabled(official && !busy);
             boolean owner = official && KioskOwner.isOwner(requireContext());
-            mOwner.setEnabled(official && !owner && !mBusy);
+            mOwner.setEnabled(official && !owner && !busy);
             if (owner) mOwner.setSummary(R.string.kiosk_owner_done);
         }
 
@@ -129,6 +152,15 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (isAdded()) r.run();
             });
+        }
+
+        private void askInstall() {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.kiosk_install_ask_title)
+                    .setMessage(R.string.kiosk_install_ask_text)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.kiosk_install_yes, (d, w) -> install())
+                    .show();
         }
 
         private void install() {

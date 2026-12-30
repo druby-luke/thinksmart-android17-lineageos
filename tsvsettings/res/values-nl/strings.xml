@@ -10,6 +10,15 @@
     <string name="perf_tile_off">Uit</string>
     <string name="swraster_title">Webpagina\'s op de CPU tekenen (afgeraden)</string>
     <string name="swraster_summary" formatted="false">Laat WebView pagina\'s tekenen met meerdere CPU-kernen in plaats van de GPU. Met de huidige GPU-driver is dat trager: ongeveer 5 % minder beelden op een zwaar dashboard en 2 % op eenvoudige pagina\'s. Alleen om te vergelijken; geldt voor alle webweergaven, herstart de dashboard-app na het wijzigen.</string>
+    <string name="usb_title">USB-hostmodus</string>
+    <string name="usb_summary">Gebruik een toetsenbord, USB-stick of netwerkadapter op de USB-poort</string>
+    <string name="usb_switch_title">USB-hostmodus</string>
+    <string name="usb_power_title">Hub met eigen voeding nodig</string>
+    <string name="usb_power_summary">De USB-poort kan zelf niets van stroom voorzien. Sluit apparaten aan via een USB-hub met eigen voeding die ook 5 V teruglevert aan deze poort.</string>
+    <string name="usb_warning_title">Kies de hub en kabel zorgvuldig</string>
+    <string name="usb_warning_summary">De CC- en SBU-pinnen van deze poort zijn direct met de processor verbonden. Een USB-C-hub of -kabel die er spanning op zet (VCONN), kan het apparaat beschadigen. Een USB-A-hub of een adapter zonder USB-C-stroomonderhandeling is de veiligere keuze.</string>
+    <string name="usb_adb_title">Intussen geen USB-foutopsporing</string>
+    <string name="usb_adb_summary">Zolang de hostmodus aanstaat, is dit apparaat niet via USB bereikbaar vanaf een computer. Gebruik draadloze foutopsporing of zet de hostmodus weer uit. De instelling blijft bewaard na een herstart.</string>
     <string name="update_title">Bijwerken met een bestand</string>
     <string name="update_summary">Een nieuwe versie installeren uit een zip-bestand op dit apparaat</string>
     <string name="update_installed_title">Geïnstalleerde versie</string>
@@ -36,6 +45,9 @@
     <string name="kiosk_app_unofficial">Dit is niet de officiële app. Die krijgt hier geen toestemmingen.</string>
     <string name="kiosk_install_title">De officiële app installeren</string>
     <string name="kiosk_install_summary">Haalt de nieuwste versie op bij de maker, ongeveer 120 MB</string>
+    <string name="kiosk_install_ask_title">Kiosk Satellite installeren?</string>
+    <string name="kiosk_install_ask_text">Haalt ongeveer 120 MB op van github.com/jxlarrea/kiosk-satellite en installeert de app.\n\nDe app is gemaakt door jxlarrea en hoort niet bij dit systeem. Hij krijgt nog geen toestemmingen; dat wordt hierna gevraagd.</string>
+    <string name="kiosk_install_yes">Installeren</string>
     <string name="kiosk_install_progress">Downloaden: %1$d%%</string>
     <string name="kiosk_install_installing">Controleren en installeren…</string>
     <string name="kiosk_install_no_network">Het downloaden is niet gelukt. Controleer het netwerk en probeer het opnieuw.</string>
@@ -48,7 +60,7 @@
     <string name="kiosk_grant_title">Alles toestaan wat nodig is</string>
     <string name="kiosk_grant_summary">In plaats van voor elke toestemming een vraag op het scherm</string>
     <string name="kiosk_grant_ask_title">Kiosk Satellite deze toestemmingen geven?</string>
-    <string name="kiosk_grant_ask_text">Microfoon, camera, locatie, bluetooth, meldingen, foto\'s en video\'s, en alle bestanden.\n\nDe app mag ook over andere apps heen verschijnen, instellingen wijzigen, zien welke apps je gebruikt, apps installeren, meldingen lezen, het scherm bedienen en op de achtergrond blijven werken. Locatie wordt aangezet.\n\nDe app kan opnieuw starten.</string>
+    <string name="kiosk_grant_ask_text">Microfoon, camera, locatie (ook op de achtergrond), bluetooth, meldingen, foto\'s en video\'s, en alle bestanden.\n\nDe app mag ook over andere apps heen verschijnen, instellingen wijzigen, zien welke apps je gebruikt, apps installeren, meldingen lezen, het scherm zien en bedienen, en op de achtergrond blijven werken. Locatie wordt aangezet.\n\nDe app kan opnieuw starten.</string>
     <string name="kiosk_grant_allow">Toestaan</string>
     <string name="kiosk_grant_busy">Een moment…</string>
     <string name="kiosk_grant_done">Klaar. Alles is toegestaan.</string>
@@ -64,5 +76,5 @@
     <string name="kiosk_owner_users">Niet mogelijk zolang er meer dan één gebruiker op dit apparaat is.</string>
     <string name="kiosk_owner_failed">Android heeft dit geweigerd. Er is niets veranderd.</string>
     <string name="kiosk_info_title">Goed om te weten</string>
-    <string name="kiosk_info_summary">Je kunt elke toestemming weer intrekken in de instellingen van de app. Kiosk Satellite is gemaakt door jxlarrea en hoort niet bij dit systeem.</string>
+    <string name="kiosk_info_summary">Je kunt elke toestemming weer intrekken in de instellingen van Android. Kiosk Satellite is gemaakt door jxlarrea en hoort niet bij dit systeem.</string>
 </resources>

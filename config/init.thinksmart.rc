@@ -102,3 +102,19 @@ on property:sys.boot_completed=1 && property:vendor.tsv.perf_mode=0
 # Measured on CD-18781Y (2026-11-15): launcher jank 48% -> 16%, Settings p50 19 -> 12 ms, no visible artifacts.
 on property:init.svc.vendor.msm_drm_quirks=stopped
     setprop vendor.mesa.fd.mesa.debug ""
+
+# USB host mode (persist.sys.tsv.usb_host, mirrored like perf_mode).
+# The port has no ID/CC detection and cannot supply VBUS, so the role is a manual switch and the
+# peripherals need a powered hub. Applied after boot only: USB adb stays available while booting.
+# Nothing autoloads modules here, so load the drivers first (generic HID is built in).
+on property:sys.boot_completed=1 && property:vendor.tsv.usb_host=1
+    exec u:r:vendor_modprobe:s0 root system -- /vendor/bin/modprobe -s -d /vendor/lib/modules usb-storage uas exfat
+    exec u:r:vendor_modprobe:s0 root system -- /vendor/bin/modprobe -s -d /vendor/lib/modules r8152 r8153_ecm ax88179_178a asix smsc95xx cdc_ether cdc_ncm
+    write /sys/devices/platform/soc@0/7000000.usb/usb_role/7000000.usb-role-switch/role host
+
+# The gadget normally rebinds by itself. If the gadget HAL reconfigured it during host mode, its UDC
+# write failed because there was no UDC, so write it again; EBUSY (already bound) is harmless.
+on property:sys.boot_completed=1 && property:vendor.tsv.usb_host=0
+    write /sys/devices/platform/soc@0/7000000.usb/usb_role/7000000.usb-role-switch/role device
+    wait /sys/class/udc/${sys.usb.controller} 5
+    write /config/usb_gadget/g1/UDC ${sys.usb.controller}

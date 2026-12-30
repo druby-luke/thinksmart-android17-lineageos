@@ -64,6 +64,10 @@ PRODUCT_PACKAGES += android.hardware.power.stats-service.example
 # scanning.
 PRODUCT_PACKAGES += android.hardware.bluetooth_le.prebuilt.xml
 
+# The TAS5782M speaker is an audio output, which a device with a speaker must
+# report (CDD 7.8.2/C-1-1).
+PRODUCT_PACKAGES += android.hardware.audio.output.prebuilt.xml
+
 # The common libcamera recipe also declares unqualified FULL and RAW features.
 PRODUCT_PACKAGES += \
     com.android.hardware.camera.libcamera \
@@ -91,7 +95,6 @@ PRODUCT_COPY_FILES += \
     $(DEVICE_PATH)/permissions/thinksmart-core-hardware.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/thinksmart-core-hardware.xml \
     $(DEVICE_PATH)/config/ueventd.thinksmart.rc:$(TARGET_COPY_OUT_VENDOR)/etc/ueventd.thinksmart.rc \
     $(DEVICE_PATH)/config/generic_ft5x06__09_.idc:$(TARGET_COPY_OUT_VENDOR)/usr/idc/generic_ft5x06__09_.idc \
-    frameworks/native/data/etc/android.hardware.audio.output.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.audio.output.xml \
     frameworks/native/data/etc/android.hardware.sensor.accelerometer.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.accelerometer.xml \
     frameworks/native/data/etc/android.hardware.sensor.light.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.light.xml \
     frameworks/native/data/etc/android.hardware.sensor.proximity.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.sensor.proximity.xml \
@@ -111,6 +114,12 @@ PRODUCT_SYSTEM_PROPERTIES += \
 # loading per app start (EGL preload on RenderThread). Must match the allocator's mapper suffix.
 PRODUCT_SYSTEM_PROPERTIES += \
     ro.ui.gralloc5_mapper_suffix=minigbm_upstream
+
+# ART's background compile job runs while the screen is on (frameworks/base 0004): two cores only.
+# On all cores about 12 % of the frames are late while it runs, on two none.
+PRODUCT_SYSTEM_PROPERTIES += \
+    dalvik.vm.background-dex2oat-threads=2 \
+    dalvik.vm.background-dex2oat-cpu-set=0,1
 
 # Kiosk Satellite (2026.11.38+, jxlarrea/kiosk-satellite#1646) reads ro.kiosk_satellite.legacy_renderer at its
 # first start and then uses its Legacy renderer (Skia) and Legacy WebView renderer, which run smoothest on the
@@ -200,10 +209,6 @@ include $(DEVICE_PATH)/config/firmware-files.mk
 # keep the default speed-profile: with "speed" they install 5 to 6 times slower and start slower for good, because
 # ART never goes back from speed to speed-profile.
 PRODUCT_SYSTEM_SERVER_COMPILER_FILTER := speed
-# The app compile job (tsvsettings/init.tsvsettings.rc) on two cores: with all cores 12 % of the frames are late while it runs.
-PRODUCT_SYSTEM_PROPERTIES += \
-    dalvik.vm.background-dex2oat-threads=2 \
-    dalvik.vm.background-dex2oat-cpu-set=0,1
 
 # Camera app (the mini tablet config leaves it out); camera works through libcamera.
 PRODUCT_PACKAGES += Aperture

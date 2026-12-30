@@ -28,12 +28,14 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.DigestInputStream;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.util.HexFormat;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.IntConsumer;
 
 import javax.net.ssl.HttpsURLConnection;
@@ -63,14 +65,40 @@ final class KioskInstaller {
         }
     }
 
+    /** One at a time: every run uses the same file, and the page can be opened twice. */
+    private static final AtomicBoolean RUNNING = new AtomicBoolean();
+
     private KioskInstaller() {}
+
+    /** Text of the last failure, or 0: a page that was opened later shows it too. */
+    private static volatile int sFailure;
+
+    static int failure() {
+        return sFailure;
+    }
+
+    static boolean running() {
+        return RUNNING.get();
+    }
 
     private static File file(Context context) {
         return new File(context.getCacheDir(), "kiosk-satellite.apk");
     }
 
-    /** What an interrupted attempt left behind. Also called at every start of Android. */
+    /**
+     * What an interrupted attempt left behind. Called when the page opens and at every start of
+     * Android. Does nothing while an attempt runs.
+     */
     static void cleanUp(Context context) {
+        if (!RUNNING.compareAndSet(false, true)) return;
+        try {
+            remove(context);
+        } finally {
+            RUNNING.set(false);
+        }
+    }
+
+    private static void remove(Context context) {
         File apk = file(context);
         if (apk.exists() && !apk.delete()) Log.w(TAG, "could not delete " + apk);
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
@@ -86,12 +114,25 @@ final class KioskInstaller {
 
     /** Downloads, checks and installs. Takes minutes: not for the main thread. */
     static void run(Context context, IntConsumer percent) throws Failed {
-        cleanUp(context);
+        if (!RUNNING.compareAndSet(false, true)) throw new Failed(R.string.kiosk_grant_busy);
+        sFailure = 0;
+        try {
+            attempt(context, percent);
+        } catch (Failed e) {
+            sFailure = e.text;
+            throw e;
+        } finally {
+            RUNNING.set(false);
+        }
+    }
+
+    private static void attempt(Context context, IntConsumer percent) throws Failed {
         File apk = file(context);
         try {
-            download(context, apk, percent);
+            remove(context);
+            byte[] hash = download(context, apk, percent);
             checkCertificate(context, apk);
-            install(context, apk);
+            install(context, apk, hash);
         } catch (SSLException e) {
             // A wrong clock is the usual reason on a device that has just been installed.
             Log.w(TAG, "no safe connection", e);
@@ -103,7 +144,7 @@ final class KioskInstaller {
             Log.w(TAG, "install", e);
             throw new Failed(R.string.kiosk_install_failed);
         } finally {
-            cleanUp(context);
+            remove(context);
         }
     }
 
@@ -135,7 +176,8 @@ final class KioskInstaller {
         throw new Failed(R.string.kiosk_install_not_found);
     }
 
-    private static void download(Context context, File apk, IntConsumer percent)
+    /** Returns the hash of what was written. */
+    private static byte[] download(Context context, File apk, IntConsumer percent)
             throws IOException, JSONException, GeneralSecurityException, Failed {
         JSONObject asset = newest();
         String url = asset.getString("browser_download_url");
@@ -167,8 +209,11 @@ final class KioskInstaller {
         } finally {
             c.disconnect();
         }
-        String got = "sha256:" + HexFormat.of().formatHex(digest.digest());
-        if (!wanted.equalsIgnoreCase(got)) throw new Failed(R.string.kiosk_install_damaged);
+        byte[] hash = digest.digest();
+        if (!wanted.equalsIgnoreCase("sha256:" + HexFormat.of().formatHex(hash))) {
+            throw new Failed(R.string.kiosk_install_damaged);
+        }
+        return hash;
     }
 
     private static void checkCertificate(Context context, File apk)
@@ -189,8 +234,8 @@ final class KioskInstaller {
         throw new Failed(R.string.kiosk_install_unofficial);
     }
 
-    private static void install(Context context, File apk)
-            throws IOException, InterruptedException, Failed {
+    private static void install(Context context, File apk, byte[] hash)
+            throws GeneralSecurityException, InterruptedException, Failed {
         PackageInstaller installer = context.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(
                 PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -212,8 +257,14 @@ final class KioskInstaller {
                 installer.openSession(installer.createSession(params))) {
             try (InputStream in = new FileInputStream(apk);
                     OutputStream out = session.openWrite("base.apk", 0, apk.length())) {
-                in.transferTo(out);
+                // Again: only what was downloaded and checked may reach the installer.
+                DigestInputStream checked =
+                        new DigestInputStream(in, MessageDigest.getInstance("SHA-256"));
+                checked.transferTo(out);
                 session.fsync(out);
+                if (!MessageDigest.isEqual(hash, checked.getMessageDigest().digest())) {
+                    throw new Failed(R.string.kiosk_install_damaged);
+                }
             }
             session.commit(PendingIntent.getBroadcast(context, 0,
                     new Intent(ACTION_RESULT).setPackage(context.getPackageName()),
@@ -223,6 +274,10 @@ final class KioskInstaller {
             if (status == null || status != PackageInstaller.STATUS_SUCCESS) {
                 throw new Failed(R.string.kiosk_install_failed);
             }
+        } catch (IOException e) {
+            // Storage, not the network.
+            Log.w(TAG, "install", e);
+            throw new Failed(R.string.kiosk_install_failed);
         } finally {
             context.unregisterReceiver(receiver);
         }

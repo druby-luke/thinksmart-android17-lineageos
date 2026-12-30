@@ -3,6 +3,10 @@
 on property:persist.sys.tsv.perf_mode=*
     setprop vendor.tsv.perf_mode ${persist.sys.tsv.perf_mode}
 
+# USB host mode, same mirroring.
+on property:persist.sys.tsv.usb_host=*
+    setprop vendor.tsv.usb_host ${persist.sys.tsv.usb_host}
+
 # WebView software raster for heavy dashboards (ThinkSmartSettings > Performance). On userdebug builds every WebView
 # app reads its command line from /data/local/tmp/webview-command-line at start (heavy dashboard +20-27 % fps,
 # simple pages slightly slower). init may not write there (neverallow init shell_data_file:dir write), so two
