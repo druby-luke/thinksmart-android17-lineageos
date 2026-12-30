@@ -39,4 +39,18 @@
     <string name="update_ask_text">Nieuw: %1$s\nGeïnstalleerd: %2$s\n\nHet apparaat start nu opnieuw op. Laat de stroom aangesloten. Het bestand wordt daarna verwijderd.</string>
     <string name="update_install">Installeren</string>
     <string name="update_starting">Voorbereiden, daarna start het apparaat opnieuw op…</string>
+    <string name="kiosk_summary">Geef de kiosk-app alle toestemmingen in één keer</string>
+    <string name="kiosk_app_title">Geïnstalleerde app</string>
+    <string name="kiosk_app_missing">Niet geïnstalleerd. Installeer eerst de officiële app.</string>
+    <string name="kiosk_app_unofficial">Dit is niet de officiële app. Die krijgt hier geen toestemmingen.</string>
+    <string name="kiosk_grant_title">Alles toestaan wat nodig is</string>
+    <string name="kiosk_grant_summary">In plaats van voor elke toestemming een vraag op het scherm</string>
+    <string name="kiosk_grant_ask_title">Kiosk Satellite deze toestemmingen geven?</string>
+    <string name="kiosk_grant_ask_text">Microfoon, camera, locatie, bluetooth, meldingen, foto\'s en video\'s, en alle bestanden.\n\nDe app mag ook over andere apps heen verschijnen, instellingen wijzigen, zien welke apps je gebruikt, apps installeren, meldingen lezen, het scherm bedienen en op de achtergrond blijven werken. Locatie wordt aangezet.\n\nDe app kan opnieuw starten.</string>
+    <string name="kiosk_grant_allow">Toestaan</string>
+    <string name="kiosk_grant_busy">Een moment…</string>
+    <string name="kiosk_grant_done">Klaar. Alles is toegestaan.</string>
+    <string name="kiosk_grant_failed">Niet alles is gelukt: %1$s</string>
+    <string name="kiosk_info_title">Goed om te weten</string>
+    <string name="kiosk_info_summary">Je kunt elke toestemming weer intrekken in de instellingen van de app. Kiosk Satellite is gemaakt door jxlarrea en hoort niet bij dit systeem.</string>
 </resources>
