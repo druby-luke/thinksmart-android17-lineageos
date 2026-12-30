@@ -10,6 +10,7 @@ import android.content.pm.PackageInfo;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.WindowManager;
 
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -18,7 +19,7 @@ import com.android.settingslib.collapsingtoolbar.CollapsingToolbarBaseActivity;
 
 import java.util.List;
 
-/** Prepares the device for the Kiosk Satellite app, which the user installs. */
+/** Installs the Kiosk Satellite app of its maker and gives it its permissions, both on request. */
 public class KioskActivity extends CollapsingToolbarBaseActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -33,13 +34,26 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
 
     public static class KioskFragment extends PreferenceFragmentCompat {
         private Preference mApp;
+        private Preference mInstall;
         private Preference mGrant;
         private boolean mBusy;
+
+        @Override
+        public void onCreate(Bundle savedInstanceState) {
+            super.onCreate(savedInstanceState);
+            // A rotation must not lose a download that runs.
+            setRetainInstance(true);
+        }
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
             setPreferencesFromResource(R.xml.kiosk, rootKey);
             mApp = findPreference("kiosk_app");
+            mInstall = findPreference("kiosk_install");
+            mInstall.setOnPreferenceClickListener(p -> {
+                install();
+                return true;
+            });
             mGrant = findPreference("kiosk_grant");
             mGrant.setOnPreferenceClickListener(p -> {
                 ask();
@@ -50,12 +64,57 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         @Override
         public void onResume() {
             super.onResume();
+            refresh();
+        }
+
+        private void refresh() {
             // The app can have been installed or removed meanwhile.
             PackageInfo info = KioskPermissions.installed(requireContext());
             boolean official = info != null && KioskPermissions.isOfficial(requireContext());
             mApp.setSummary(info == null ? getString(R.string.kiosk_app_missing)
                     : official ? info.versionName : getString(R.string.kiosk_app_unofficial));
+            // Later versions are up to the app, which updates itself.
+            mInstall.setVisible(info == null || mBusy);
+            mInstall.setEnabled(!mBusy);
             mGrant.setEnabled(official && !mBusy);
+        }
+
+        private void busy(boolean on) {
+            mBusy = on;
+            refresh();
+            if (getActivity() == null) return;
+            if (on) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+
+        /** Runs on the main thread, when the page is still there. */
+        private void ui(Runnable r) {
+            new Handler(Looper.getMainLooper()).post(() -> {
+                if (isAdded()) r.run();
+            });
+        }
+
+        private void install() {
+            if (mBusy) return;
+            busy(true);
+            mInstall.setSummary(R.string.kiosk_grant_busy);
+            Context app = requireContext().getApplicationContext();
+            new Thread(() -> {
+                try {
+                    KioskInstaller.run(app, percent -> ui(() -> mInstall.setSummary(percent < 100
+                            ? getString(R.string.kiosk_install_progress, percent)
+                            : getString(R.string.kiosk_install_installing))));
+                    ui(() -> {
+                        busy(false);
+                        ask();
+                    });
+                } catch (KioskInstaller.Failed e) {
+                    ui(() -> {
+                        busy(false);
+                        mInstall.setSummary(e.text);
+                    });
+                }
+            }, "kiosk-install").start();
         }
 
         private void ask() {
@@ -69,16 +128,13 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
 
         private void grant() {
             if (mBusy) return;
-            mBusy = true;
-            mGrant.setEnabled(false);
+            busy(true);
             mGrant.setSummary(R.string.kiosk_grant_busy);
             Context app = requireContext().getApplicationContext();
             new Thread(() -> {
                 List<String> failed = KioskPermissions.grant(app);
-                new Handler(Looper.getMainLooper()).post(() -> {
-                    mBusy = false;
-                    if (!isAdded()) return;
-                    mGrant.setEnabled(true);
+                ui(() -> {
+                    busy(false);
                     mGrant.setSummary(failed.isEmpty() ? getString(R.string.kiosk_grant_done)
                             : getString(R.string.kiosk_grant_failed, String.join(", ", failed)));
                 });

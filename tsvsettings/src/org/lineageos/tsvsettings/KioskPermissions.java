@@ -30,7 +30,7 @@ final class KioskPermissions {
     private static final String TAG = "TsvSettings";
     static final String PACKAGE = "me.jxl.kiosk_satellite";
     /** SHA-256 of the certificate of the official releases. */
-    private static final String CERTIFICATE =
+    static final String CERTIFICATE =
             "2a77134ce11f65ba9d08bed669fdcb742a25633c5665a6135aeca30040b068fc";
 
     private static final String[] RUNTIME = {

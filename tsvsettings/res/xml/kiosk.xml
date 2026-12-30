@@ -5,6 +5,10 @@
         android:title="@string/kiosk_app_title"
         android:selectable="false" />
     <Preference
+        android:key="kiosk_install"
+        android:title="@string/kiosk_install_title"
+        android:summary="@string/kiosk_install_summary" />
+    <Preference
         android:key="kiosk_grant"
         android:title="@string/kiosk_grant_title"
         android:summary="@string/kiosk_grant_summary" />
