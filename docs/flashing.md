@@ -152,7 +152,8 @@ edl w boot boot.img
 Devices that already have these images can install a signed update package in **Settings > System > System update**: look
 for a new release there, or put the zip on the device and choose it. (In Agile Alpaca 1 the page is called **Update from
 a file** and only takes a zip.) The device checks the package, restarts into recovery, checks the
-firmware and only then writes. Do not unplug the power until Android is back.
+firmware and only then writes. Do not unplug the power until Android is back. An update leaves the
+recovery as it is.
 
 The device only takes packages signed with the same key as the system on it. From a build with another key, such as one you
 built yourself, a release needs a [clean installation](#clean-installation): Android does not accept the
