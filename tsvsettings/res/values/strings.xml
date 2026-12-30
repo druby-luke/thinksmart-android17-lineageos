@@ -85,6 +85,21 @@
     <string name="kiosk_grant_busy">One moment…</string>
     <string name="kiosk_grant_done">Done. Everything is allowed.</string>
     <string name="kiosk_grant_failed">Not everything worked: %1$s</string>
+    <string name="kiosk_owner_title">Let the app manage this device</string>
+    <string name="kiosk_owner_summary">Optional. For a device that is only a kiosk.</string>
+    <string name="kiosk_owner_ask_title">Let Kiosk Satellite manage this device?</string>
+    <string name="kiosk_owner_ask_text">The app can then lock the screen to itself and update without asking.\n\nYou can undo this only by erasing the whole device: all apps, settings and files are then gone.</string>
+    <string name="kiosk_owner_confirm">Let it manage</string>
+    <string name="kiosk_owner_done">Kiosk Satellite manages this device</string>
+    <string name="kiosk_owner_other">Another app already manages this device.</string>
+    <string name="kiosk_owner_accounts">Not possible while there are accounts on this device. Remove them first.</string>
+    <string name="kiosk_owner_users">Not possible while there is more than one user on this device.</string>
+    <string name="kiosk_owner_failed">Android refused this. Nothing has changed.</string>
+    <string name="no_lock_title">Start without a lock screen</string>
+    <string name="no_lock_summary">After a power cut the device goes straight to the home screen or the kiosk app</string>
+    <string name="no_lock_pin">Not possible with a PIN, pattern or password. Remove that first in the security settings.</string>
+    <string name="stay_on_title">Keep the screen on</string>
+    <string name="stay_on_summary">The screen does not turn off by itself</string>
     <string name="kiosk_info_title">Good to know</string>
     <string name="kiosk_info_summary">You can take each permission away again in the settings of Android. Kiosk Satellite is made by jxlarrea and is not part of this system.</string>
 </resources>
