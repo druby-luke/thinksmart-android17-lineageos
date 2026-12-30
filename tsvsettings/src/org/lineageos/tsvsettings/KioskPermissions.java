@@ -58,6 +58,8 @@ final class KioskPermissions {
         void run() throws Exception;
     }
 
+    private static volatile boolean sGranting;
+
     private KioskPermissions() {}
 
     /** The installed app, or null. */
@@ -80,8 +82,22 @@ final class KioskPermissions {
                 PackageManager.CERT_INPUT_SHA256);
     }
 
+    /** Also true for a page that did not start it. */
+    static boolean granting() {
+        return sGranting;
+    }
+
     /** Grants everything. Returns what failed; empty means all is well. */
     static List<String> grant(Context context) {
+        sGranting = true;
+        try {
+            return grantAll(context);
+        } finally {
+            sGranting = false;
+        }
+    }
+
+    private static List<String> grantAll(Context context) {
         List<String> failed = new ArrayList<>();
         PackageInfo info = installed(context);
         if (info == null || !isOfficial(context)) {

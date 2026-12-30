@@ -38,8 +38,11 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         private Preference mApp;
         private Preference mInstall;
         private Preference mGrant;
+        private Preference mOwner;
         private boolean mBusy;
         private boolean mFollowing;
+        private final Handler mHandler = new Handler(Looper.getMainLooper());
+        private final Runnable mFollowOwner = this::followOwner;
 
         @Override
         public void onCreate(Bundle savedInstanceState) {
@@ -57,6 +60,11 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
                 askInstall();
                 return true;
             });
+            mOwner = findPreference("kiosk_owner");
+            mOwner.setOnPreferenceClickListener(p -> {
+                askOwner();
+                return true;
+            });
             mGrant = findPreference("kiosk_grant");
             mGrant.setOnPreferenceClickListener(p -> {
                 ask();
@@ -68,7 +76,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         public void onResume() {
             super.onResume();
             KioskInstaller.cleanUp(requireContext());
-            refresh();
+            followOwner();
             if (!mBusy && (mFollowing || KioskInstaller.running())) follow();
         }
 
@@ -96,10 +104,60 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             mApp.setSummary(info == null ? getString(R.string.kiosk_app_missing)
                     : official ? info.versionName : getString(R.string.kiosk_app_unofficial));
             // Later versions are up to the app, which updates itself.
-            boolean busy = mBusy || KioskInstaller.running();
+            boolean busy = busy();
             mInstall.setVisible(info == null || busy);
             mInstall.setEnabled(!busy);
             mGrant.setEnabled(official && !busy);
+            boolean owner = official && KioskOwner.isOwner(requireContext());
+            mOwner.setEnabled(official && !owner && !busy);
+            if (owner) mOwner.setSummary(R.string.kiosk_owner_done);
+        }
+
+        private void askOwner() {
+            if (KioskOwner.isOwner(requireContext())) {
+                refresh();
+                return;
+            }
+            int obstacle = KioskOwner.obstacle(requireContext());
+            if (obstacle != 0) {
+                mOwner.setSummary(obstacle);
+                return;
+            }
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.kiosk_owner_ask_title)
+                    .setMessage(R.string.kiosk_owner_ask_text)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.kiosk_owner_confirm, (d, w) -> makeOwner())
+                    .show();
+        }
+
+        private void makeOwner() {
+            if (busy()) return;
+            KioskOwner.start(requireContext().getApplicationContext());
+            followOwner();
+        }
+
+        /** Shows how far it is, also when another copy of this page started it. */
+        private void followOwner() {
+            mHandler.removeCallbacks(mFollowOwner);
+            if (!isResumed()) return;
+            // Read before the page is drawn: what ends meanwhile gets one more look.
+            boolean owning = KioskOwner.running();
+            boolean again = owning || KioskPermissions.granting();
+            refresh();
+            if (owning) {
+                mOwner.setSummary(R.string.kiosk_grant_busy);
+            } else if (!KioskOwner.isOwner(requireContext())) {
+                int failure = KioskOwner.takeResult();
+                mOwner.setSummary(failure != 0 ? failure : R.string.kiosk_owner_summary);
+            }
+            if (again) mHandler.postDelayed(mFollowOwner, 500);
+        }
+
+        /** Also when another copy of this page started it. */
+        private boolean busy() {
+            return mBusy || KioskInstaller.running() || KioskOwner.running()
+                    || KioskPermissions.granting();
         }
 
         private void busy(boolean on) {
@@ -159,7 +217,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         }
 
         private void grant() {
-            if (mBusy) return;
+            if (busy()) return;
             busy(true);
             mGrant.setSummary(R.string.kiosk_grant_busy);
             Context app = requireContext().getApplicationContext();
