@@ -65,6 +65,9 @@
     <string name="kiosk_app_unofficial">This is not the official app. It gets no permissions here.</string>
     <string name="kiosk_install_title">Install the official app</string>
     <string name="kiosk_install_summary">Downloads the newest version from its maker, about 120 MB</string>
+    <string name="kiosk_install_ask_title">Install Kiosk Satellite?</string>
+    <string name="kiosk_install_ask_text">Downloads about 120 MB from github.com/jxlarrea/kiosk-satellite and installs it.\n\nThe app is made by jxlarrea and is not part of this system. It gets no permissions yet; that is asked after this.</string>
+    <string name="kiosk_install_yes">Install</string>
     <string name="kiosk_install_progress">Downloading: %1$d%%</string>
     <string name="kiosk_install_installing">Checking and installing…</string>
     <string name="kiosk_install_no_network">The download did not work. Check the network and try again.</string>
@@ -77,11 +80,11 @@
     <string name="kiosk_grant_title">Allow everything it needs</string>
     <string name="kiosk_grant_summary">Instead of answering a question on the screen for each permission</string>
     <string name="kiosk_grant_ask_title">Give Kiosk Satellite these permissions?</string>
-    <string name="kiosk_grant_ask_text">Microphone, camera, location, Bluetooth, notifications, pictures and video, and all files.\n\nIt may also show itself over other apps, change settings, see which apps you use, install apps, read notifications, control the screen and keep running in the background. Location is turned on.\n\nThe app may restart.</string>
+    <string name="kiosk_grant_ask_text">Microphone, camera, location (also in the background), Bluetooth, notifications, pictures and video, and all files.\n\nIt may also show itself over other apps, change settings, see which apps you use, install apps, read notifications, see and control the screen, and keep running in the background. Location is turned on.\n\nThe app may restart.</string>
     <string name="kiosk_grant_allow">Allow</string>
     <string name="kiosk_grant_busy">One moment…</string>
     <string name="kiosk_grant_done">Done. Everything is allowed.</string>
     <string name="kiosk_grant_failed">Not everything worked: %1$s</string>
     <string name="kiosk_info_title">Good to know</string>
-    <string name="kiosk_info_summary">You can take each permission away again in the settings of the app. Kiosk Satellite is made by jxlarrea and is not part of this system.</string>
+    <string name="kiosk_info_summary">You can take each permission away again in the settings of Android. Kiosk Satellite is made by jxlarrea and is not part of this system.</string>
 </resources>

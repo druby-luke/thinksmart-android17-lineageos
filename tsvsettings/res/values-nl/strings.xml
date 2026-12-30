@@ -45,6 +45,9 @@
     <string name="kiosk_app_unofficial">Dit is niet de officiële app. Die krijgt hier geen toestemmingen.</string>
     <string name="kiosk_install_title">De officiële app installeren</string>
     <string name="kiosk_install_summary">Haalt de nieuwste versie op bij de maker, ongeveer 120 MB</string>
+    <string name="kiosk_install_ask_title">Kiosk Satellite installeren?</string>
+    <string name="kiosk_install_ask_text">Haalt ongeveer 120 MB op van github.com/jxlarrea/kiosk-satellite en installeert de app.\n\nDe app is gemaakt door jxlarrea en hoort niet bij dit systeem. Hij krijgt nog geen toestemmingen; dat wordt hierna gevraagd.</string>
+    <string name="kiosk_install_yes">Installeren</string>
     <string name="kiosk_install_progress">Downloaden: %1$d%%</string>
     <string name="kiosk_install_installing">Controleren en installeren…</string>
     <string name="kiosk_install_no_network">Het downloaden is niet gelukt. Controleer het netwerk en probeer het opnieuw.</string>
@@ -57,11 +60,11 @@
     <string name="kiosk_grant_title">Alles toestaan wat nodig is</string>
     <string name="kiosk_grant_summary">In plaats van voor elke toestemming een vraag op het scherm</string>
     <string name="kiosk_grant_ask_title">Kiosk Satellite deze toestemmingen geven?</string>
-    <string name="kiosk_grant_ask_text">Microfoon, camera, locatie, bluetooth, meldingen, foto\'s en video\'s, en alle bestanden.\n\nDe app mag ook over andere apps heen verschijnen, instellingen wijzigen, zien welke apps je gebruikt, apps installeren, meldingen lezen, het scherm bedienen en op de achtergrond blijven werken. Locatie wordt aangezet.\n\nDe app kan opnieuw starten.</string>
+    <string name="kiosk_grant_ask_text">Microfoon, camera, locatie (ook op de achtergrond), bluetooth, meldingen, foto\'s en video\'s, en alle bestanden.\n\nDe app mag ook over andere apps heen verschijnen, instellingen wijzigen, zien welke apps je gebruikt, apps installeren, meldingen lezen, het scherm zien en bedienen, en op de achtergrond blijven werken. Locatie wordt aangezet.\n\nDe app kan opnieuw starten.</string>
     <string name="kiosk_grant_allow">Toestaan</string>
     <string name="kiosk_grant_busy">Een moment…</string>
     <string name="kiosk_grant_done">Klaar. Alles is toegestaan.</string>
     <string name="kiosk_grant_failed">Niet alles is gelukt: %1$s</string>
     <string name="kiosk_info_title">Goed om te weten</string>
-    <string name="kiosk_info_summary">Je kunt elke toestemming weer intrekken in de instellingen van de app. Kiosk Satellite is gemaakt door jxlarrea en hoort niet bij dit systeem.</string>
+    <string name="kiosk_info_summary">Je kunt elke toestemming weer intrekken in de instellingen van Android. Kiosk Satellite is gemaakt door jxlarrea en hoort niet bij dit systeem.</string>
 </resources>

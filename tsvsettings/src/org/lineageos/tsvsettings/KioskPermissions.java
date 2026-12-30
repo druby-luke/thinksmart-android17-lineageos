@@ -123,10 +123,18 @@ final class KioskPermissions {
         // Last: both start the app, which looks at its other permissions at that moment.
         attempt(failed, "notifications", () -> context.getSystemService(NotificationManager.class)
                 .setNotificationListenerAccessGranted(
-                        new ComponentName(PACKAGE, PACKAGE + ".MediaSessionListener"), true));
+                        service(pm, ".MediaSessionListener"), true));
         attempt(failed, "accessibility", () -> enableAccessibility(context,
-                new ComponentName(PACKAGE, PACKAGE + ".KioskAccessibilityService")));
+                service(pm, ".KioskAccessibilityService")));
         return failed;
+    }
+
+    /** Android accepts a name that does not exist; the user would then read that all is well. */
+    private static ComponentName service(PackageManager pm, String name)
+            throws PackageManager.NameNotFoundException {
+        ComponentName service = new ComponentName(PACKAGE, PACKAGE + name);
+        pm.getServiceInfo(service, PackageManager.MATCH_DISABLED_COMPONENTS);
+        return service;
     }
 
     private static void enableAccessibility(Context context, ComponentName service) {
