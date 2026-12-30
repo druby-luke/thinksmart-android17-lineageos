@@ -1,0 +1,205 @@
+// Links in /vendor/firmware to the private firmware, which is on the resource partition and not in the image.
+// Links and not an extra search path: the GPU driver and others ask the kernel directly, and it knows one directory.
+
+install_symlink {
+    name: "tsv_firmware_adsp_b00",
+    vendor: true,
+    installed_location: "firmware/adsp.b00",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b00",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b01",
+    vendor: true,
+    installed_location: "firmware/adsp.b01",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b01",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b02",
+    vendor: true,
+    installed_location: "firmware/adsp.b02",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b02",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b03",
+    vendor: true,
+    installed_location: "firmware/adsp.b03",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b03",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b04",
+    vendor: true,
+    installed_location: "firmware/adsp.b04",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b04",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b05",
+    vendor: true,
+    installed_location: "firmware/adsp.b05",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b05",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b06",
+    vendor: true,
+    installed_location: "firmware/adsp.b06",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b06",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b07",
+    vendor: true,
+    installed_location: "firmware/adsp.b07",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b07",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b08",
+    vendor: true,
+    installed_location: "firmware/adsp.b08",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b08",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b09",
+    vendor: true,
+    installed_location: "firmware/adsp.b09",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b09",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b10",
+    vendor: true,
+    installed_location: "firmware/adsp.b10",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b10",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b11",
+    vendor: true,
+    installed_location: "firmware/adsp.b11",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b11",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b12",
+    vendor: true,
+    installed_location: "firmware/adsp.b12",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b12",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b13",
+    vendor: true,
+    installed_location: "firmware/adsp.b13",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b13",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_b14",
+    vendor: true,
+    installed_location: "firmware/adsp.b14",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.b14",
+}
+
+install_symlink {
+    name: "tsv_firmware_adsp_mdt",
+    vendor: true,
+    installed_location: "firmware/adsp.mdt",
+    symlink_target: "/vendor/tsv_firmware/tsv/adsp.mdt",
+}
+
+install_symlink {
+    name: "tsv_firmware_ath10k_QCA9379_hw1_0_board_bin",
+    vendor: true,
+    installed_location: "firmware/ath10k/QCA9379/hw1.0/board.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/ath10k/QCA9379/hw1.0/board.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_ath10k_QCA9379_hw1_0_firmware_sdio_5_bin",
+    vendor: true,
+    installed_location: "firmware/ath10k/QCA9379/hw1.0/firmware-sdio-5.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/ath10k/QCA9379/hw1.0/firmware-sdio-5.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_qca_nvm_00150100_bin",
+    vendor: true,
+    installed_location: "firmware/qca/nvm_00150100.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/qca/nvm_00150100.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_qca_rampatch_00150100_bin",
+    vendor: true,
+    installed_location: "firmware/qca/rampatch_00150100.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/qca/rampatch_00150100.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_qcom_msm8953_lenovo_cd_18781y_a506_zap_b02",
+    vendor: true,
+    installed_location: "firmware/qcom/msm8953/lenovo/cd-18781y/a506_zap.b02",
+    symlink_target: "/vendor/tsv_firmware/tsv/qcom/msm8953/lenovo/cd-18781y/a506_zap.b02",
+}
+
+install_symlink {
+    name: "tsv_firmware_qcom_msm8953_lenovo_cd_18781y_a506_zap_mdt",
+    vendor: true,
+    installed_location: "firmware/qcom/msm8953/lenovo/cd-18781y/a506_zap.mdt",
+    symlink_target: "/vendor/tsv_firmware/tsv/qcom/msm8953/lenovo/cd-18781y/a506_zap.mdt",
+}
+
+install_symlink {
+    name: "tsv_firmware_qcom_msm8953_lenovo_cd_18781y_tas5782mRCA1_bin",
+    vendor: true,
+    installed_location: "firmware/qcom/msm8953/lenovo/cd-18781y/tas5782mRCA1.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/qcom/msm8953/lenovo/cd-18781y/tas5782mRCA1.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_venus_b00",
+    vendor: true,
+    installed_location: "firmware/venus.b00",
+    symlink_target: "/vendor/tsv_firmware/tsv/venus.b00",
+}
+
+install_symlink {
+    name: "tsv_firmware_venus_b01",
+    vendor: true,
+    installed_location: "firmware/venus.b01",
+    symlink_target: "/vendor/tsv_firmware/tsv/venus.b01",
+}
+
+install_symlink {
+    name: "tsv_firmware_venus_b02",
+    vendor: true,
+    installed_location: "firmware/venus.b02",
+    symlink_target: "/vendor/tsv_firmware/tsv/venus.b02",
+}
+
+install_symlink {
+    name: "tsv_firmware_venus_b03",
+    vendor: true,
+    installed_location: "firmware/venus.b03",
+    symlink_target: "/vendor/tsv_firmware/tsv/venus.b03",
+}
+
+install_symlink {
+    name: "tsv_firmware_venus_b04",
+    vendor: true,
+    installed_location: "firmware/venus.b04",
+    symlink_target: "/vendor/tsv_firmware/tsv/venus.b04",
+}
+
+install_symlink {
+    name: "tsv_firmware_venus_mdt",
+    vendor: true,
+    installed_location: "firmware/venus.mdt",
+    symlink_target: "/vendor/tsv_firmware/tsv/venus.mdt",
+}
