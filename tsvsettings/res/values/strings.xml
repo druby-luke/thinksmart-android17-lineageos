@@ -42,7 +42,7 @@
     <string name="update_summary">Look for a new version, or install one from a file</string>
     <string name="update_installed_title">Installed version</string>
     <string name="update_online_title">Look for a new version</string>
-    <string name="update_online_summary">On the internet. Nothing is installed without a question.</string>
+    <string name="update_online_summary">On the internet</string>
     <string name="update_looking">Looking for a new version…</string>
     <string name="update_newest">You have the newest version</string>
     <string name="update_no_answer">No answer. Check the network and try again.</string>

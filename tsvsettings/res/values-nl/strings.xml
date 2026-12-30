@@ -23,7 +23,7 @@
     <string name="update_summary">Een nieuwe versie zoeken, of installeren uit een bestand</string>
     <string name="update_installed_title">Geïnstalleerde versie</string>
     <string name="update_online_title">Nieuwe versie zoeken</string>
-    <string name="update_online_summary">Op internet. Er wordt niets geïnstalleerd zonder vraag.</string>
+    <string name="update_online_summary">Op internet</string>
     <string name="update_looking">Nieuwe versie zoeken…</string>
     <string name="update_newest">Je hebt de nieuwste versie</string>
     <string name="update_no_answer">Geen antwoord. Controleer het netwerk en probeer het opnieuw.</string>
