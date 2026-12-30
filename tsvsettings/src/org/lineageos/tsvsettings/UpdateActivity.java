@@ -41,6 +41,7 @@ import java.io.InputStream;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.Properties;
 import java.util.zip.ZipEntry;
@@ -134,12 +135,24 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                 new ActivityResultContracts.OpenDocument(), this::onPicked);
         private Preference mPick;
         private boolean mBusy;
+        // An update that was confirmed goes on without its page. A second one would delete the package of the first, and a page
+        // that is opened later has to show how it goes and how it ended. Used on the main thread only.
+        private static final ArrayList<UpdateFragment> sPages = new ArrayList<>();
+        private static boolean sInstalling;
+        private static String sStatus;
 
         @Override
         public void onCreate(Bundle savedInstanceState) {
             super.onCreate(savedInstanceState);
             // A rotation must not lose a check that runs.
             setRetainInstance(true);
+            sPages.add(this);
+        }
+
+        @Override
+        public void onDestroy() {
+            sPages.remove(this);
+            super.onDestroy();
         }
 
         @Override
@@ -149,6 +162,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             installed.setSummary(date(installedTime()));
             mPick = findPreference("update_pick");
             if (prefs(requireContext()).getLong(FAILED_ON, 0) == installedTime()) mPick.setSummary(R.string.update_failed);
+            if (sStatus != null) busy(sInstalling, sStatus);
             mPick.setOnPreferenceClickListener(p -> {
                 if (!mBusy) mPicker.launch(new String[] {"application/zip", "application/octet-stream"});
                 return true;
@@ -156,7 +170,8 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         }
 
         private void onPicked(Uri uri) {
-            if (uri == null || mBusy) return;
+            if (uri == null || mBusy || sInstalling) return;
+            sStatus = null;
             busy(true, getString(R.string.update_checking));
             Context app = requireContext().getApplicationContext();
             new Thread(() -> {
@@ -260,7 +275,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                     }
                     end = start;
                     int percent = (int) ((size - end) * 100 / size);
-                    ui(() -> mPick.setSummary(getString(R.string.update_copying, percent)));
+                    status(true, app.getString(R.string.update_copying, percent));
                 }
             }
             if (move) {
@@ -273,40 +288,59 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
         }
 
         private void install(Context app, Uri uri) {
+            if (sInstalling) {
+                busy(true, null);
+                return;
+            }
+            sInstalling = true;
+            status(true, getString(R.string.update_checking));
             new Thread(() -> {
                 // The result of an earlier update must not stay while this one runs.
                 prefs(app).edit().clear().apply();
                 app.getSystemService(NotificationManager.class).cancel(NOTIFICATION);
                 try {
                     move(app, uri);
-                    ui(() -> mPick.setSummary(R.string.update_checking));
+                    status(true, app.getString(R.string.update_checking));
                     RecoverySystem.verifyPackage(PACKAGE, null, null);
                     // Again, now that the signature is known to be good.
                     long time;
                     try (InputStream in = new FileInputStream(PACKAGE)) {
                         time = check(metadata(in));
                     }
-                    ui(() -> mPick.setSummary(R.string.update_starting));
+                    status(true, app.getString(R.string.update_starting));
                     prefs(app).edit().clear().putLong(FROM, installedTime()).putLong(TO, time).commit();
                     // Prepares the package during the shutdown and restarts into the recovery.
                     RecoverySystem.installPackage(app, PACKAGE);
                 } catch (Refused e) {
                     deleteCopy();
-                    ui(() -> busy(false, getString(e.text)));
+                    status(false, app.getString(e.text));
                 } catch (GeneralSecurityException e) {
                     Log.w(TAG, "signature", e);
                     deleteCopy();
-                    ui(() -> busy(false, getString(R.string.update_not_signed)));
+                    status(false, app.getString(R.string.update_not_signed));
                 } catch (Exception e) {
                     Log.e(TAG, "update not started", e);
                     prefs(app).edit().clear().commit();
                     deleteCopy();
-                    ui(() -> busy(false, getString(R.string.update_not_started)));
+                    status(false, app.getString(R.string.update_not_started));
                 }
             }, "tsv-update").start();
         }
 
+        /** How the update goes, on every page that is open now. */
+        private static void status(boolean installing, String text) {
+            new Handler(Looper.getMainLooper()).post(() -> {
+                sInstalling = installing;
+                sStatus = text;
+                for (UpdateFragment page : sPages) page.busy(installing, text);
+            });
+        }
+
         private void busy(boolean on, String text) {
+            if (sInstalling) {
+                on = true;
+                text = sStatus;
+            }
             mBusy = on;
             mPick.setEnabled(!on);
             mPick.setSummary(text);
@@ -315,7 +349,7 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
             else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
 
-        /** Runs on the main thread, when the page is still there. An update that was confirmed goes on without it. */
+        /** Runs on the main thread, when the page is still there. */
         private void ui(Runnable r) {
             new Handler(Looper.getMainLooper()).post(() -> {
                 if (isAdded()) r.run();
