@@ -34,7 +34,8 @@ on property:persist.sys.tsv.webview_swraster=0
 
 # ThinkSmartSettings > Kiosk Satellite: make the app the device owner, after the user has confirmed it. Android takes
 # this only from the shell user once the first setup is done. It refuses when there are accounts or other users.
-service tsv_kiosk_owner /system/bin/sh -c "dpm set-device-owner --user 0 me.jxl.kiosk_satellite/.KioskAdminReceiver"
+# The page waits for the 0; the reason of a refusal is in the log.
+service tsv_kiosk_owner /system/bin/sh -c "dpm set-device-owner --user 0 me.jxl.kiosk_satellite/.KioskAdminReceiver 2>&1 | log -t tsv_kiosk_owner"
     user shell
     group shell
     seclabel u:r:shell:s0
@@ -43,3 +44,6 @@ service tsv_kiosk_owner /system/bin/sh -c "dpm set-device-owner --user 0 me.jxl.
 
 on property:sys.tsv.kiosk_owner=1
     start tsv_kiosk_owner
+
+on property:init.svc.tsv_kiosk_owner=stopped
+    setprop sys.tsv.kiosk_owner 0

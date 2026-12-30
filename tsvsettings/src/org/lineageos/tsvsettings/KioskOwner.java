@@ -11,13 +11,18 @@ import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserManager;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 /**
  * Makes the official Kiosk Satellite app the device owner. After the first setup Android accepts
  * this only from the shell user, so init runs the command (init.tsvsettings.rc).
  */
 final class KioskOwner {
     private static final String PROP = "sys.tsv.kiosk_owner";
-    private static final long WAIT_MS = 30_000;
+    private static final long WAIT_MS = 60_000;
+
+    private static final AtomicBoolean RUNNING = new AtomicBoolean();
+    private static volatile int sResult;
 
     private KioskOwner() {}
 
@@ -41,14 +46,40 @@ final class KioskOwner {
         return 0;
     }
 
-    /** Takes seconds: not for the main thread. */
-    static boolean set(Context context) {
-        if (!KioskPermissions.isOfficial(context)) return false;
-        SystemProperties.set(PROP, "0");
+    /** Asks Android, in the background and once at a time. The answer comes in {@link #takeResult}. */
+    static void start(Context context) {
+        if (!RUNNING.compareAndSet(false, true)) return;
+        sResult = 0;
+        new Thread(() -> {
+            try {
+                sResult = attempt(context);
+            } finally {
+                RUNNING.set(false);
+            }
+        }, "kiosk-owner").start();
+    }
+
+    /** Also true for a page that did not start it. */
+    static boolean running() {
+        return RUNNING.get();
+    }
+
+    /** Why the last attempt did not work, as a text for the user, or 0. Tells it once. */
+    static int takeResult() {
+        int result = sResult;
+        sResult = 0;
+        return result;
+    }
+
+    private static int attempt(Context context) {
+        if (!KioskPermissions.isOfficial(context)) return R.string.kiosk_app_unofficial;
         SystemProperties.set(PROP, "1");
+        // init puts it back to 0 when the command has ended, so only then the answer is final.
         long end = SystemClock.elapsedRealtime() + WAIT_MS;
-        while (!isOwner(context) && SystemClock.elapsedRealtime() < end) SystemClock.sleep(500);
-        SystemProperties.set(PROP, "0");
-        return isOwner(context);
+        while (SystemProperties.getInt(PROP, 0) == 1) {
+            if (SystemClock.elapsedRealtime() > end) return R.string.kiosk_owner_unknown;
+            SystemClock.sleep(200);
+        }
+        return isOwner(context) ? 0 : R.string.kiosk_owner_failed;
     }
 }
