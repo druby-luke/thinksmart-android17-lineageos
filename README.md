@@ -1,4 +1,4 @@
-# LineageOS 24 (Android 17) for the Lenovo ThinkSmart View
+# LineageOS 24 (Android 17) for the Lenovo ThinkSmart View (CD-18781Y)
 
 <p>
   <a href="https://github.com/druby-luke/tsv-lineage/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/druby-luke/tsv-lineage?label=release"></a>
@@ -16,8 +16,9 @@
 </a>
 </p>
 
-Turn a ThinkSmart View into an up-to-date Android tablet for your wall, desk or kitchen, in place of the Android 8.1 it
-came with. Use it as an ordinary tablet, a smart home display or a full kiosk.
+An unofficial custom ROM that turns the Lenovo ThinkSmart View, the 8 inch smart display made for Microsoft Teams, into an
+up-to-date Android 17 tablet, in place of the Android 8.1 it came with. Use it as an ordinary tablet, a Home Assistant wall
+panel or a full kiosk.
 
 **[Download](https://github.com/druby-luke/tsv-lineage/releases/latest)** ·
 **[Install guide](docs/flashing.md)** ·
@@ -42,7 +43,7 @@ came with. Use it as an ordinary tablet, a smart home display or a full kiosk.
 This is an unofficial project. It is not made, checked or supported by LineageOS, Lenovo, Google, Qualcomm or the maker
 of Kiosk Satellite.
 
-## What works
+## What works on the ThinkSmart View
 
 | Part | State |
 |---|---|
@@ -51,7 +52,7 @@ of Kiosk Satellite.
 | **Video in hardware** | H.264, H.265 (Main), VP8 and VP9 (Profile 0); see the [codec limits](config/media_codecs_c2.xml) |
 | **With conditions** | [USB host mode](#usb-host-mode) for a keyboard, mouse or Ethernet adapter |
 | **Does not work** | Deep sleep: the screen goes off, but the device stays on. Keep it on its power adapter |
-| **Not included** | Google apps, printing, and the [firmware of Lenovo and Qualcomm](#install) |
+| **Not included** | Google apps, printing, and the [firmware of Lenovo and Qualcomm](#install-lineageos-on-the-thinksmart-view) |
 
 ## Made for this device
 
@@ -66,7 +67,7 @@ You find these in **Settings > System**:
 Animations are off from the start, because they cost a lot of speed on this hardware. Automatic rotation is off too. You can
 turn both on in Settings.
 
-## Releases
+## Download the ROM
 
 Ready-made releases are on the [releases page](https://github.com/druby-luke/tsv-lineage/releases). Every quarter has
 its own animal, with a number that goes up: Agile Alpaca 1, Agile Alpaca 2, and so on. The [changelog](CHANGELOG.md) tells
@@ -79,7 +80,7 @@ what changed for you.
 | `thinksmart-view-…-sources.tar`, `PROJECTS.txt` | Source code of the parts whose licence asks for it, and the exact revisions |
 | `SHA256SUMS` | Checking your download |
 
-## Install
+## Install LineageOS on the ThinkSmart View
 
 The first installation needs a Linux computer and a USB cable, and **erases the device**. The
 **[install guide](docs/flashing.md)** has every command. In short:
@@ -130,18 +131,27 @@ Read [the USB host page](docs/usb-host.md) before you connect anything. It also 
 
 ## Questions
 
-**Can I go back to the original software?**
+### Can I upgrade from LineageOS 15.1?
+Yes, with a [first installation](#install-lineageos-on-the-thinksmart-view) from a computer. That erases the device.
+
+### Can I use it for Home Assistant?
+Yes. Open your dashboard in a browser or an app, or use [Kiosk Satellite](#kiosk-satellite) for a wall panel with voice control.
+
+### Does it have Google Play?
+No, there are no Google apps in it.
+
+### Can I go back to the original software?
 That needs a computer, the backup of your own device and Lenovo's stock package, and it erases the device. An update cannot be
 undone on the device itself.
 
-**Do I need Home Assistant or Kiosk Satellite?**
+### Do I need Home Assistant or Kiosk Satellite?
 No. Without them it is an ordinary Android tablet.
 
-**Is it secure?**
+### Is it secure?
 It has the security fixes that LineageOS had when the release was built. It is a development build: verified boot is off, so
 someone who has the device in hand can change the system. A computer that you allow over USB debugging gets full access.
 
-**Something crashed. What do you need to know?**
+### Something crashed. What do you need to know?
 See [crash logs](docs/crash-logs.md) for what to collect.
 
 ## For developers

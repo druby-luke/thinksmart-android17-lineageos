@@ -1,4 +1,4 @@
-# Building ThinkSmart View images
+# Build LineageOS 24 for the Lenovo ThinkSmart View (CD-18781Y)
 
 ## 1. Set up the build host
 
