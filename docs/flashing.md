@@ -52,7 +52,7 @@ Do not restore another unit's OEM snapshot.
 | `metadata-wipe.img` | `oem`, 104,857,600 bytes | Fresh Android sparse ext4 for `/metadata` |
 | `recovery.img` | `recovery`, 33,554,432 bytes | Separately AVB1-signed recovery |
 
-A [release](https://github.com/druby-luke/tsv-lineage/releases) has these images in the zip whose name ends in `-install`.
+A [release](https://github.com/druby-luke/thinksmart-android17-lineageos/releases) has these images in the zip whose name ends in `-install`.
 Unpack that one on the computer; the other zip is the update for a device that already runs a release. `EXPANDED.tsv` holds
 the expanded sizes and checksums of the wipe images.
 

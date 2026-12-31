@@ -1,7 +1,7 @@
 # LineageOS 24 (Android 17) for the Lenovo ThinkSmart View (CD-18781Y)
 
 <p>
-  <a href="https://github.com/druby-luke/tsv-lineage/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/druby-luke/tsv-lineage?label=release"></a>
+  <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/druby-luke/thinksmart-android17-lineageos?label=release"></a>
   <img alt="Android 17" src="https://img.shields.io/badge/Android-17-34a853">
   <img alt="Device: CD-18781Y" src="https://img.shields.io/badge/device-CD--18781Y-555">
   <a href="LICENSE"><img alt="License: Apache 2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
@@ -20,7 +20,7 @@ An unofficial custom ROM that turns the Lenovo ThinkSmart View, the 8 inch smart
 up-to-date Android 17 tablet, in place of the Android 8.1 it came with. Use it as an ordinary tablet, a Home Assistant wall
 panel or a full kiosk.
 
-**[Download](https://github.com/druby-luke/tsv-lineage/releases/latest)** ·
+**[Download](https://github.com/druby-luke/thinksmart-android17-lineageos/releases/latest)** ·
 **[Install guide](docs/flashing.md)** ·
 **[What's new](CHANGELOG.md)**
 
@@ -69,7 +69,7 @@ turn both on in Settings.
 
 ## Download the ROM
 
-Ready-made releases are on the [releases page](https://github.com/druby-luke/tsv-lineage/releases). Every quarter has
+Ready-made releases are on the [releases page](https://github.com/druby-luke/thinksmart-android17-lineageos/releases). Every quarter has
 its own animal, with a number that goes up: Agile Alpaca 1, Agile Alpaca 2, and so on. The [changelog](CHANGELOG.md) tells
 what changed for you.
 
@@ -97,6 +97,8 @@ The first installation needs a Linux computer and a USB cable, and **erases the 
 Open **Settings > System > System update > Look for a new version**. Your apps, data and settings stay, and the device is back in
 about 3 minutes. Leave the power connected. Nothing is installed by itself.
 
+- **On Agile Alpaca 2, 3 and 4** the search does not find new releases since this project got its new name. Download the update
+  zip once and choose it on the same page.
 - **On Agile Alpaca 1** the page is called **Update from a file**: download the update zip and choose it there.
 - **On a build from someone else, or one you made yourself,** you need a clean installation once, because it has another
   signing key.
