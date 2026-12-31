@@ -6,6 +6,7 @@ What changes for you as a user, newest first. Every quarter gets a new animal; t
 
 ### Better
 - **The dashboard stays on when you use the microphone button or the camera slider.** With Kiosk Satellite they no longer turn the screen on or off, because the app takes care of the screen itself. This is set with **Allow everything it needs** in **Settings > System > Kiosk Satellite**. Do you use the app already? Tap that once more. An action that you chose yourself in **Settings > System > ThinkSmart buttons** stays, and without the app nothing changes.
+- **Kiosk Satellite can manage the device from its very first start.** After **Install the official app** the page first asks whether the app may manage this device, and then for the permissions. Say no and you get only the permissions, as before. The question does not come when it is not possible, for example with an account on the device.
 
 ## Agile Alpaca 4
 

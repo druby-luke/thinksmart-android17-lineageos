@@ -123,17 +123,21 @@ final class KioskPermissions {
         return sGranting;
     }
 
-    /** Grants everything. Returns what failed; empty means all is well. */
-    static List<String> grant(Context context) {
+    /**
+     * Grants everything. Returns what failed; empty means all is well. With owner the app also
+     * becomes the device owner, at the moment that fits; {@link KioskOwner#takeResult} tells how
+     * that went.
+     */
+    static List<String> grant(Context context, boolean owner) {
         sGranting = true;
         try {
-            return grantAll(context);
+            return grantAll(context, owner);
         } finally {
             sGranting = false;
         }
     }
 
-    private static List<String> grantAll(Context context) {
+    private static List<String> grantAll(Context context, boolean owner) {
         List<String> failed = new ArrayList<>();
         PackageInfo info = installed(context);
         if (info == null || !isOfficial(context)) {
@@ -184,7 +188,9 @@ final class KioskPermissions {
 
         attempt(failed, "buttons", () -> KioskSwitches.leaveScreenOn(context));
 
-        // Last: both start the app, which looks at its other permissions at that moment.
+        // From here on every step starts the app, which looks at its permissions and at the owner at
+        // that moment. The owner comes first, so that also the very first start has everything.
+        if (owner) KioskOwner.run(context);
         attempt(failed, "notifications", () -> context.getSystemService(NotificationManager.class)
                 .setNotificationListenerAccessGranted(
                         service(pm, ".MediaSessionListener"), true));

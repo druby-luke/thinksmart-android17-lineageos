@@ -48,15 +48,23 @@ final class KioskOwner {
 
     /** Asks Android, in the background and once at a time. The answer comes in {@link #takeResult}. */
     static void start(Context context) {
-        if (!RUNNING.compareAndSet(false, true)) return;
+        if (RUNNING.compareAndSet(false, true)) {
+            new Thread(() -> finish(context), "kiosk-owner").start();
+        }
+    }
+
+    /** The same, but waits for the end of it: not for the main thread. */
+    static void run(Context context) {
+        if (RUNNING.compareAndSet(false, true)) finish(context);
+    }
+
+    private static void finish(Context context) {
         sResult = 0;
-        new Thread(() -> {
-            try {
-                sResult = attempt(context);
-            } finally {
-                RUNNING.set(false);
-            }
-        }, "kiosk-owner").start();
+        try {
+            sResult = attempt(context);
+        } finally {
+            RUNNING.set(false);
+        }
     }
 
     /** Also true for a page that did not start it. */

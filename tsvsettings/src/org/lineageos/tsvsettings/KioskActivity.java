@@ -78,7 +78,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
                     Settings.Global.STAY_ON_WHILE_PLUGGED_IN, (Boolean) value ? ANY_POWER : 0));
             mGrant = findPreference("kiosk_grant");
             mGrant.setOnPreferenceClickListener(p -> {
-                ask();
+                ask(false);
                 return true;
             });
         }
@@ -167,7 +167,8 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             refresh();
             if (owning) {
                 mOwner.setSummary(R.string.kiosk_grant_busy);
-            } else if (!KioskOwner.isOwner(requireContext())) {
+            } else if (!again && !KioskOwner.isOwner(requireContext())) {
+                // The result is told once, so not before the permissions are done as well.
                 int failure = KioskOwner.takeResult();
                 mOwner.setSummary(failure != 0 ? failure : R.string.kiosk_owner_summary);
             }
@@ -214,7 +215,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
                             : getString(R.string.kiosk_install_installing))));
                     ui(() -> {
                         busy(false);
-                        ask();
+                        askAfterInstall();
                     });
                 } catch (KioskInstaller.Failed e) {
                     ui(() -> {
@@ -225,28 +226,55 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             }, "kiosk-install").start();
         }
 
-        private void ask() {
+        /**
+         * The app has not run yet, so this is the moment to choose the owner: it then starts for
+         * the first time as the owner. Both questions come before anything is done.
+         */
+        private void askAfterInstall() {
+            if (KioskOwner.obstacle(requireContext()) != 0) {
+                ask(false);
+                return;
+            }
             new AlertDialog.Builder(requireContext())
-                    .setTitle(R.string.kiosk_grant_ask_title)
-                    .setMessage(R.string.kiosk_grant_ask_text)
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(R.string.kiosk_grant_allow, (d, w) -> grant())
+                    .setTitle(R.string.kiosk_owner_ask_title)
+                    .setMessage(getString(R.string.kiosk_owner_ask_first) + "\n\n"
+                            + getString(R.string.kiosk_owner_ask_text))
+                    .setNegativeButton(R.string.kiosk_owner_no, (d, w) -> ask(false))
+                    .setPositiveButton(R.string.kiosk_owner_confirm, (d, w) -> ask(true))
+                    .setOnCancelListener(d -> ask(false))
                     .show();
         }
 
-        private void grant() {
+        /** With owner the user has already said yes to that; it does not depend on this answer. */
+        private void ask(boolean owner) {
+            new AlertDialog.Builder(requireContext())
+                    .setTitle(R.string.kiosk_grant_ask_title)
+                    .setMessage(R.string.kiosk_grant_ask_text)
+                    .setNegativeButton(android.R.string.cancel, (d, w) -> {
+                        if (owner) makeOwner();
+                    })
+                    .setPositiveButton(R.string.kiosk_grant_allow, (d, w) -> grant(owner))
+                    .setOnCancelListener(d -> {
+                        if (owner) makeOwner();
+                    })
+                    .show();
+        }
+
+        private void grant(boolean owner) {
             if (busy()) return;
             busy(true);
             mGrant.setSummary(R.string.kiosk_grant_busy);
             Context app = requireContext().getApplicationContext();
             new Thread(() -> {
-                List<String> failed = KioskPermissions.grant(app);
+                List<String> failed = KioskPermissions.grant(app, owner);
                 ui(() -> {
                     busy(false);
                     mGrant.setSummary(failed.isEmpty() ? getString(R.string.kiosk_grant_done)
                             : getString(R.string.kiosk_grant_failed, String.join(", ", failed)));
+                    followOwner();
                 });
             }, "kiosk-grant").start();
+            if (owner) mHandler.postDelayed(mFollowOwner, 500);
         }
     }
 }

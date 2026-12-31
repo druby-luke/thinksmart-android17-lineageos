@@ -105,6 +105,8 @@
     <string name="kiosk_owner_summary">Optional, for a device that is only a kiosk</string>
     <string name="kiosk_owner_ask_title">Let Kiosk Satellite manage this device?</string>
     <string name="kiosk_owner_ask_text">The app can then lock the screen to itself and update without asking. It can no longer be removed, and the backup of Android stops.\n\nYou can undo this only by erasing the whole device: all apps, settings and files are then gone.</string>
+    <string name="kiosk_owner_ask_first">This is optional, for a device that is only a kiosk. You can also choose it later on this page.</string>
+    <string name="kiosk_owner_no">No</string>
     <string name="kiosk_owner_confirm">Let it manage</string>
     <string name="kiosk_owner_done">Kiosk Satellite manages this device</string>
     <string name="kiosk_owner_other">Another app already manages this device.</string>
