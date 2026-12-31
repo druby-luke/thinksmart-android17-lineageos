@@ -203,3 +203,59 @@ install_symlink {
     installed_location: "firmware/venus.mdt",
     symlink_target: "/vendor/tsv_firmware/tsv/venus.mdt",
 }
+
+install_symlink {
+    name: "tsv_firmware_thinksmart_fluence_recognition_audproc_bin",
+    vendor: true,
+    installed_location: "firmware/thinksmart/fluence/recognition-audproc.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/thinksmart/fluence/recognition-audproc.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_thinksmart_fluence_voip_cvp_device_bin",
+    vendor: true,
+    installed_location: "firmware/thinksmart/fluence/voip-cvp-device.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/thinksmart/fluence/voip-cvp-device.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_thinksmart_fluence_voip_cvp_dynamic_bin",
+    vendor: true,
+    installed_location: "firmware/thinksmart/fluence/voip-cvp-dynamic.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/thinksmart/fluence/voip-cvp-dynamic.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_thinksmart_fluence_voip_cvp_dynamic_cols",
+    vendor: true,
+    installed_location: "firmware/thinksmart/fluence/voip-cvp-dynamic.cols",
+    symlink_target: "/vendor/tsv_firmware/tsv/thinksmart/fluence/voip-cvp-dynamic.cols",
+}
+
+install_symlink {
+    name: "tsv_firmware_thinksmart_fluence_voip_cvp_static_bin",
+    vendor: true,
+    installed_location: "firmware/thinksmart/fluence/voip-cvp-static.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/thinksmart/fluence/voip-cvp-static.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_thinksmart_fluence_voip_cvp_static_cols",
+    vendor: true,
+    installed_location: "firmware/thinksmart/fluence/voip-cvp-static.cols",
+    symlink_target: "/vendor/tsv_firmware/tsv/thinksmart/fluence/voip-cvp-static.cols",
+}
+
+install_symlink {
+    name: "tsv_firmware_thinksmart_fluence_voip_cvs_static_bin",
+    vendor: true,
+    installed_location: "firmware/thinksmart/fluence/voip-cvs-static.bin",
+    symlink_target: "/vendor/tsv_firmware/tsv/thinksmart/fluence/voip-cvs-static.bin",
+}
+
+install_symlink {
+    name: "tsv_firmware_thinksmart_fluence_voip_cvs_static_cols",
+    vendor: true,
+    installed_location: "firmware/thinksmart/fluence/voip-cvs-static.cols",
+    symlink_target: "/vendor/tsv_firmware/tsv/thinksmart/fluence/voip-cvs-static.cols",
+}
