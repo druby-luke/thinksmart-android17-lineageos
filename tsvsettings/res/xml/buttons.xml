@@ -17,7 +17,6 @@
     <Preference
         android:key="kiosk_note"
         android:title="@string/kiosk_title"
-        android:summary="@string/buttons_kiosk_summary"
         android:selectable="false" />
     <Preference
         android:key="note"

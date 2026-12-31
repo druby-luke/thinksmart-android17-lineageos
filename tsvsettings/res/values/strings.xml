@@ -7,7 +7,7 @@
     <string name="slider_title">Camera privacy slider</string>
     <string name="note_title">Note</string>
     <string name="note_summary">The mic-mute button always mutes the microphones in hardware as well, whatever you choose here.</string>
-    <string name="buttons_kiosk_summary">Set to \"Do nothing\" for Kiosk Satellite, which takes care of the screen itself. You can choose something else here; that then stays. Without the app this goes back to how it was.</string>
+    <string name="buttons_kiosk_summary">%1$s: set to \"Do nothing\" for Kiosk Satellite, which takes care of the screen itself. You can choose something else here; that then stays. Without the app this goes back to how it was.</string>
     <string name="perf_title">Performance</string>
     <string name="perf_summary">CPU kept at its top clock for a snappier interface</string>
     <string name="perf_switch_title">Performance mode</string>
