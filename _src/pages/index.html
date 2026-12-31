@@ -1,0 +1,45 @@
+<h1>Android 17 on the Lenovo ThinkSmart View</h1>
+<p class="lead">An unofficial LineageOS 24 ROM for the 8 inch smart display that was made for Microsoft Teams (model CD-18781Y). It replaces the original Android 8.1, so the device can be an ordinary tablet, a Home Assistant wall panel or a kiosk.</p>
+<div class="buttons">
+<a class="main" href="https://github.com/druby-luke/thinksmart-android17-lineageos/releases/latest">Download the latest release</a>
+<a href="install.html">Install guide</a>
+<a href="changelog.html">What's new</a>
+</div>
+<div class="warn">
+<p><strong>You can brick your device. You do this at your own risk.</strong> There is no warranty and no guaranteed support.</p>
+<ul>
+<li>Only for the ThinkSmart View <b>CD-18781Y</b>. Never install it on another model.</li>
+<li>The first installation <b>erases everything</b> on the device.</li>
+<li><a href="install.html#back-up-the-device">Back up your own device</a> before you write anything. A backup of another device cannot replace it.</li>
+<li>Do not unlock the stock bootloader, and do not unplug the power during an installation or update.</li>
+</ul>
+</div>
+<h2>What works</h2>
+<table>
+<tr><th>Works</th><td>Screen, touch, tap to wake, brightness by the light sensor, Wi-Fi, speaker, microphones, camera, light, proximity and motion sensors, microphone button and camera slider</td></tr>
+<tr><th>Bluetooth</th><td>Bluetooth LE scanning</td></tr>
+<tr><th>Video in hardware</th><td>H.264, H.265 (Main), VP8 and VP9 (Profile 0)</td></tr>
+<tr><th>With conditions</th><td><a href="extras.html#usb-host-mode">USB host mode</a> for a keyboard, mouse or Ethernet adapter</td></tr>
+<tr><th>Does not work</th><td>Deep sleep: the screen goes off but the device stays on. Keep it on its power adapter.</td></tr>
+<tr><th>Not included</th><td>Google apps, printing, and the firmware of Lenovo and Qualcomm (you add it <a href="install.html#add-the-firmware">yourself, once</a>)</td></tr>
+</table>
+<h2>Made for this device</h2>
+<div class="cards">
+<div class="card"><h3>Updates on the device</h3><p>Settings &gt; System &gt; System update looks for a new release, or takes a zip file. Your apps and data stay.</p></div>
+<div class="card"><h3>ThinkSmart buttons</h3><p>Let the microphone button and the camera slider also turn the screen on and off.</p></div>
+<div class="card"><h3>Performance mode</h3><p>Keep the processor at its top speed.</p></div>
+<div class="card"><h3>USB host mode</h3><p>Use the USB port for a keyboard, mouse or Ethernet adapter.</p></div>
+<div class="card"><h3>Kiosk Satellite</h3><p>Optional: download, check and set up the <a href="https://kiosksatellite.com">Kiosk Satellite</a> app for a wall panel with voice control. It is made by <a href="https://github.com/jxlarrea/kiosk-satellite">jxlarrea</a>, not by us.</p></div>
+<div class="card"><h3>Faster</h3><p>Start-up, app launches, scrolling and web pages were <a href="performance.html">measured</a> and improved, mostly in the graphics driver and kernel.</p></div>
+</div>
+<p class="note">Animations and automatic rotation are off from the start; you can turn both on in Settings.</p>
+<h2>Releases</h2>
+<p>Every quarter has its own animal with a number that goes up: Agile Alpaca 1, 2, 3 and so on. Each release has an <code>-install.zip</code> for the first installation, an update zip, source archives and <code>SHA256SUMS</code>.</p>
+<div class="warn"><p><strong>On Agile Alpaca 2, 3 or 4:</strong> the update search does not find new releases since the project got its new name. Download the update zip once and choose it on the System update page.</p></div>
+<h2>Questions</h2>
+<h3>Can I upgrade from LineageOS 15.1?</h3><p>Yes, with a first installation from a computer. That erases the device.</p>
+<h3>Can I go back to the original software?</h3><p>That needs a computer, the backup of your own device and Lenovo's stock package, and it erases the device. An update cannot be undone on the device itself.</p>
+<h3>Do I need Home Assistant or Kiosk Satellite?</h3><p>No. Without them it is an ordinary Android tablet.</p>
+<h3>Does it have Google Play?</h3><p>No, there are no Google apps in it.</p>
+<h3>Is it secure?</h3><p>It has the security fixes LineageOS had when the release was built. It is a development build: verified boot is off, so someone who has the device in hand can change the system, and a computer you allow over USB debugging gets full access.</p>
+<h3>Something crashed. What do you need?</h3><p>See <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/docs/crash-logs.md">crash logs</a>.</p>

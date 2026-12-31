@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Credits · LineageOS 24 (Android 17) for the Lenovo ThinkSmart View</title>
+<meta name="description" content="Unofficial LineageOS 24 (Android 17) custom ROM for the Lenovo ThinkSmart View CD-18781Y: releases, install guide, hardware and performance.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<a class="brand" href="index.html">ThinkSmart View <span>Android 17</span></a>
+<nav><a href="index.html">Overview</a><a href="install.html">Install</a><a href="changelog.html">Releases</a><a href="hardware.html">Hardware</a><a href="performance.html">Performance</a><a href="internals.html">How it works</a><a href="building.html">Build</a><a href="extras.html">Extras</a><a href="credits.html" aria-current=page>Credits</a></nav>
+</div>
+</header>
+<main class="wrap">
+<p class="note">This page is a copy of <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/CREDITS.md">CREDITS.md</a>. If they differ, the file in the repository is right.</p><h1 id="credits-and-licensing">Credits and licensing</h1><a id="user-content-credits-and-licensing" class="anchor" aria-label="Permalink: Credits and licensing" href="#credits-and-licensing"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>This port stands on the work of <a href="https://github.com/salaman/tsv-lineage">salaman/tsv-lineage</a>, which brought current
+LineageOS to the ThinkSmart View. It is also built on <a href="https://lineageos.org" rel="nofollow">LineageOS</a>, the msm8953-mainline Linux
+kernel and <a href="https://mesa3d.org" rel="nofollow">Mesa</a>.</p>
+<p>Patch mailboxes record authorship, source references, base revisions and local
+adaptations. Preserve upstream authors and signoffs when rebasing.</p>
+<table>
+<thead>
+<tr>
+<th>Material</th>
+<th>Source / licensing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>TAS5782M codec and RCA converter</td>
+<td>Felix Kaechele's support for the kernel's <code>tas2781</code> driver; source references in the kernel patch headers and <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/tools/README.md">tools/README.md</a>
+</td>
+</tr>
+<tr>
+<td>Xiaomi kernel configuration</td>
+<td>
+<a href="https://github.com/LineageOS/android_device_xiaomi_mi89xx-mainline">android_device_xiaomi_mi89xx-mainline</a>; pinned by the Git submodule; upstream notices apply</td>
+</tr>
+<tr>
+<td>ath10k firmware encoder</td>
+<td>Origin and ISC license in <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/tools/README.md">tools/README.md</a> and the script's original notice</td>
+</tr>
+<tr>
+<td>libcamera and Android camera adapter</td>
+<td>
+<a href="https://github.com/libcamera-org/libcamera">Upstream libcamera</a>, <a href="https://git.ti.com/cgit/android/external-libcamera/" rel="nofollow">TI Android integration</a>, and <a href="https://github.com/alessandro-fontana/android_external_libcamera">Alessandro Fontana's Android fixes</a>; original source notices retained</td>
+</tr>
+<tr>
+<td>Android AIDL provider and GPU build integration</td>
+<td>
+<a href="https://github.com/raspberry-vanilla/android_external_libcamera">Raspberry Vanilla</a> and <a href="https://github.com/haretic/android_external_libcamera">haretic</a>; original source notices retained</td>
+</tr>
+<tr>
+<td>S5KC505A helper, LSC/statistics and calibration conversion</td>
+<td>Mei Tao's work distributed by <a href="https://github.com/rickx/ubuntu-thinksmart/tree/6f5b14928a873d171e1deddb5edbdc6967c86aa2/sources/camera">rickx/ubuntu-thinksmart</a> and <a href="https://github.com/jethac/lenovo-thinksmart-view/blob/fe9c0a58a1a2b7c4893f2ff76ff5c0b90206d458/streams/camera/s5kc505a-sensor-lib-decode.txt">jethac's Lenovo sensor-library decode</a>; detailed provenance and limitations in the sensor patch; no proprietary-library redistribution rights asserted</td>
+</tr>
+</tbody>
+</table>
+<p>Unless otherwise noted, independently authored integration code, support scripts
+and documentation are licensed under the <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/LICENSE">Apache License, Version 2.0</a>.
+Third-party code and derived modifications, including patch contents, retain
+their applicable upstream licenses and notices. GPL text is in
+<a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/LICENSES/GPL-2.0.txt">LICENSES/GPL-2.0.txt</a>. This license does not grant rights
+to redistribute proprietary firmware.</p>
+
+</main>
+<footer class="wrap">
+<p>Unofficial project. Not made, checked or supported by LineageOS, Lenovo, Google or Qualcomm. LineageOS is a trademark of LineageOS LLC; Lenovo and ThinkSmart are trademarks of Lenovo.</p>
+<p><a href="https://github.com/druby-luke/thinksmart-android17-lineageos">Source on GitHub</a></p>
+</footer>
+</body>
+</html>

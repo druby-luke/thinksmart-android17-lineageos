@@ -1,0 +1,24 @@
+<h1>How it works</h1>
+<p class="lead">The original software is Android 8.1 with a 3.18 kernel and closed drivers. This ROM uses current open drivers instead.</p>
+<h2>Layers</h2>
+<table>
+<tr><th>Layer</th><th>Used</th></tr>
+<tr><td>Android</td><td>LineageOS 24 (Android 17), 64-bit</td></tr>
+<tr><td>Kernel</td><td>mainline Linux 7.3 for msm8953, with our patches</td></tr>
+<tr><td>Graphics</td><td>Mesa freedreno and drm_hwcomposer, with our fixes</td></tr>
+<tr><td>Bootloader</td><td>patched stock aboot and lk2nd</td></tr>
+<tr><td>System partition</td><td>EROFS, so a modern Android fits in 1.5 GiB</td></tr>
+<tr><td>Firmware</td><td>only the coprocessor files (audio DSP, video, Wi-Fi, Bluetooth, GPU), which you take from Lenovo's own package; we do not share them</td></tr>
+</table>
+<h2>Where it comes from</h2>
+<p>This is a fork of <a href="https://github.com/salaman/tsv-lineage">salaman/tsv-lineage</a>, which brought current LineageOS to the ThinkSmart View. We added releases and updates, the settings pages, and many fixes and speed improvements. Device fixes are offered back upstream in small pull requests; see the <a href="https://github.com/salaman/tsv-lineage/pulls?q=is%3Apr+is%3Amerged+author%3Adruby-luke">merged ones</a>.</p>
+<h2>Fixes that others may want to know about</h2>
+<ul>
+<li><b>Camera gone after some boots:</b> a rare race during device setup. Using one worker for it avoids the race at no cost in boot time.</li>
+<li><b>Graphics driver:</b> fixes for lost pixels, stale textures, wrong depth, wrong colours with large shaders and hangs, in the Adreno 5xx driver.</li>
+<li><b>Adaptive brightness:</b> the backlight reports a linear scale on this board, so Android has to treat it as one.</li>
+<li><b>USB:</b> the connection no longer hangs when the debugging service restarts.</li>
+<li><b>Reboot:</b> about 1.2 s shorter after a change in how the crash log area is checked.</li>
+</ul>
+<h2>Source of every change</h2>
+<p>The repository has every patch by Android project in <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/tree/main/patches"><code>patches/</code></a>, and a <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/manifests/locked.xml">locked manifest</a> that pins all sources. To build it yourself, see <a href="building.html">Build</a>.</p>

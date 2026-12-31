@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardware · LineageOS 24 (Android 17) for the Lenovo ThinkSmart View</title>
+<meta name="description" content="Unofficial LineageOS 24 (Android 17) custom ROM for the Lenovo ThinkSmart View CD-18781Y: releases, install guide, hardware and performance.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<a class="brand" href="index.html">ThinkSmart View <span>Android 17</span></a>
+<nav><a href="index.html">Overview</a><a href="install.html">Install</a><a href="changelog.html">Releases</a><a href="hardware.html" aria-current=page>Hardware</a><a href="performance.html">Performance</a><a href="internals.html">How it works</a><a href="building.html">Build</a><a href="extras.html">Extras</a><a href="credits.html">Credits</a></nav>
+</div>
+</header>
+<main class="wrap">
+<h1>Hardware</h1>
+<p class="lead">Lenovo ThinkSmart View CD-18781Y.</p>
+<h2>Parts</h2>
+<table>
+<tr><th>Part</th><th>What is in it</th><th>Driven by</th></tr>
+<tr><td>Processor</td><td>Qualcomm APQ8053 (Snapdragon 625 without modem), 8 × Cortex-A53, up to 1.8 GHz</td><td>mainline msm8953 kernel</td></tr>
+<tr><td>Graphics</td><td>Adreno 506</td><td>Mesa freedreno (open source)</td></tr>
+<tr><td>Memory and storage</td><td>2 GB RAM, 8 GB eMMC</td><td></td></tr>
+<tr><td>Screen</td><td>8 inch 1280 × 800 IPS, 10-point touch (the panel is natively portrait)</td><td>DPU display driver, drm_hwcomposer</td></tr>
+<tr><td>Wi-Fi and Bluetooth</td><td>Qualcomm QCA9379 (SDIO), 802.11ac 2×2, BT 4.2</td><td>ath10k_sdio</td></tr>
+<tr><td>Audio</td><td>TI TAS5782M amplifier, one 10 W speaker, two far-field microphones</td><td>Qualcomm DSP, ALSA, tinyhal</td></tr>
+<tr><td>Camera</td><td>720p front camera (S5KC505A) with a privacy slider</td><td>libcamera</td></tr>
+<tr><td>Video</td><td>Venus hardware codec</td><td>V4L2 Codec2</td></tr>
+<tr><td>Sensors</td><td>VCNL4200 light and proximity, accelerometer</td><td>Linux IIO</td></tr>
+</table>
+<h2>Boot modes</h2>
+<table>
+<tr><th>Mode</th><th>How to enter</th></tr>
+<tr><td>EDL (USB 05c6:9008)</td><td>Unplug the power, hold volume up and down, plug the power in, release after about 5 seconds. The screen stays black.</td></tr>
+<tr><td>Recovery</td><td>Hold volume up while plugging the power in, release at the Lenovo logo.</td></tr>
+<tr><td>Normal</td><td>Plug in the power.</td></tr>
+</table>
+<p>The USB-C data port is under the rubber foot at the bottom. Use a USB 2.0 port on the computer; errors in the first EDL handshake usually mean a bad port or cable.</p>
+<h2>Why it is hard to brick for good, and how you still can</h2>
+<p>EDL lives in the processor's ROM, so flashing cannot overwrite it. That is why most software mistakes can be repaired from a computer. Some data is unique to your device and irreplaceable (sensor calibration, Wi-Fi and Bluetooth addresses, key storage). Back it up, and never write those partitions from another device.</p>
+<h2>Boot chain</h2>
+<p><code>boot ROM → sbl1 → (TrustZone, rpm) → aboot (LK) → boot</code></p>
+<p>The stock bootloader is locked. The installation uses a patched one and <a href="https://github.com/msm8953-mainline/lk2nd">lk2nd</a>, a second-stage bootloader that sits inside the <code>boot</code> partition and starts the mainline kernel.</p>
+
+</main>
+<footer class="wrap">
+<p>Unofficial project. Not made, checked or supported by LineageOS, Lenovo, Google or Qualcomm. LineageOS is a trademark of LineageOS LLC; Lenovo and ThinkSmart are trademarks of Lenovo.</p>
+<p><a href="https://github.com/druby-luke/thinksmart-android17-lineageos">Source on GitHub</a></p>
+</footer>
+</body>
+</html>

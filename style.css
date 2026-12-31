@@ -1,0 +1,32 @@
+:root{--bg:#fbfbf9;--fg:#1b1f1d;--mute:#5d6661;--line:#dfe3df;--card:#fff;--acc:#0f7a55;--warn:#a1341c;--code:#f0f2ef}
+@media (prefers-color-scheme:dark){:root{--bg:#121514;--fg:#e6eae7;--mute:#9aa49f;--line:#2b322f;--card:#191d1c;--acc:#4fcf9c;--warn:#ff9478;--code:#1e2422}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.65 system-ui,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:0 20px}
+header{border-bottom:1px solid var(--line);padding:14px 0 10px}
+.brand{font-weight:700;font-size:1.1rem;color:var(--fg);text-decoration:none}.brand span{color:var(--acc)}
+nav{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:6px}
+nav a{color:var(--mute);text-decoration:none;font-size:.93rem;padding:2px 0;border-bottom:2px solid transparent}
+nav a[aria-current]{color:var(--fg);border-color:var(--acc)}
+main{padding-top:12px;padding-bottom:40px;overflow-wrap:break-word}
+a{color:var(--acc)}
+h1{font-size:2rem;line-height:1.2;margin:28px 0 12px}
+h2{font-size:1.35rem;margin:36px 0 10px;border-bottom:1px solid var(--line);padding-bottom:4px}
+h3{font-size:1.1rem;margin:24px 0 6px}
+table{border-collapse:collapse;width:100%;display:block;overflow-x:auto;margin:12px 0}
+th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+th{background:var(--code)}
+code,pre{font-family:ui-monospace,monospace;font-size:.88em;background:var(--code);border-radius:4px}
+code{padding:1px 4px}pre{padding:12px;overflow-x:auto}pre code{padding:0}
+.lead{font-size:1.15rem;color:var(--mute)}
+.note{color:var(--mute);font-size:.9rem}
+.warn,.markdown-alert{border:1px solid var(--warn);border-left-width:6px;border-radius:6px;padding:4px 16px;background:var(--card);margin:18px 0}
+.warn strong{color:var(--warn)}.markdown-alert-title{color:var(--warn);font-weight:700}
+.markdown-alert svg{display:none}
+.buttons{display:flex;flex-wrap:wrap;gap:10px;margin:18px 0}
+.buttons a{border:1px solid var(--acc);border-radius:8px;padding:9px 18px;text-decoration:none;font-weight:600}
+.buttons a.main{background:var(--acc);color:var(--bg)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:2px 16px}
+.card h3{margin-top:14px}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:.85rem;padding-bottom:30px}

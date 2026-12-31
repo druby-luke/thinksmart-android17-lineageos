@@ -1,0 +1,26 @@
+<h1>Performance</h1>
+<p class="lead">Changes are accepted on measurements with fixed, repeatable tests, not on a feeling. Correct pictures and no loss elsewhere come first.</p>
+<h2>Device scorecard</h2>
+<p class="note">Measured on 22 December 2026 on a development build from before Agile Alpaca 1; a current release may differ. Median of 3 rounds on one unit, animations on. These numbers only compare with runs of the same script.</p>
+<table>
+<tr><th>What</th><th>Result</th></tr>
+<tr><td>Wake: key to picture</td><td>98 ms</td></tr>
+<tr><td>Cold start: Settings / browser / gallery / calculator / clock</td><td>776 / 912 / 520 / 750 / 657 ms</td></tr>
+<tr><td>Warm start of the same apps</td><td>383 / 308 / 257 / 460 / 233 ms</td></tr>
+<tr><td>Scrolling Settings, frame time (median / 90th percentile)</td><td>9.7 / 15.9 ms, 6.5 % late frames</td></tr>
+<tr><td>Launcher pages (90th percentile)</td><td>9.2 ms, no late frames</td></tr>
+<tr><td>Storage, sequential write / read</td><td>43 / 218 MB/s</td></tr>
+<tr><td>First frame: video / camera</td><td>771 / 1270 ms</td></tr>
+<tr><td>Idle processor load, all cores</td><td>0.7 %</td></tr>
+</table>
+<p><b>Weak points in that run:</b> opening the notification shade and scrolling the app drawer showed many late frames.</p>
+<h2>TsvBench</h2>
+<p><a href="https://github.com/druby-luke/tsvbench">TsvBench</a> is our benchmark app for this device. It measures how smooth the interface and web pages are, with the same scenes every time.</p>
+<h2>Some results along the way</h2>
+<ul>
+<li>Starting up: about 8 s faster by removing one device rule that stalled the boot.</li>
+<li>Touch: the touchscreen bus runs at 400 kHz instead of 100 kHz, so a touch report takes 2.3 ms instead of 8.0 ms.</li>
+<li>Flutter apps are as smooth as ordinary ones after a graphics driver change.</li>
+<li>App starts: compiling only the parts an app uses made camera, gallery, clock and calculator start 21 to 34 % faster in our test.</li>
+</ul>
+<p class="note">Each number belongs to the build and test it was measured on; they do not add up.</p>

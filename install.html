@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Install · LineageOS 24 (Android 17) for the Lenovo ThinkSmart View</title>
+<meta name="description" content="Unofficial LineageOS 24 (Android 17) custom ROM for the Lenovo ThinkSmart View CD-18781Y: releases, install guide, hardware and performance.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<a class="brand" href="index.html">ThinkSmart View <span>Android 17</span></a>
+<nav><a href="index.html">Overview</a><a href="install.html" aria-current=page>Install</a><a href="changelog.html">Releases</a><a href="hardware.html">Hardware</a><a href="performance.html">Performance</a><a href="internals.html">How it works</a><a href="building.html">Build</a><a href="extras.html">Extras</a><a href="credits.html">Credits</a></nav>
+</div>
+</header>
+<main class="wrap">
+<p class="note">This page is a copy of <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/docs/flashing.md">docs/flashing.md</a>. If they differ, the file in the repository is right.</p><h1 id="install-lineageos-24-on-the-lenovo-thinksmart-view-cd-18781y">Install LineageOS 24 on the Lenovo ThinkSmart View (CD-18781Y)</h1><a id="user-content-install-lineageos-24-on-the-lenovo-thinksmart-view-cd-18781y" class="anchor" aria-label="Permalink: Install LineageOS 24 on the Lenovo ThinkSmart View (CD-18781Y)" href="#install-lineageos-24-on-the-lenovo-thinksmart-view-cd-18781y"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>For <strong>Lenovo ThinkSmart View CD-18781Y with its stock partition layout</strong> only.
+Use EDL for all partition writes. lk2nd fastboot can identify the device or boot
+RAM recovery, but its writes have reported success without completing.
+<strong>Do not unlock the stock bootloader</strong>; this model's stock LK can crash.</p>
+<h2 id="before-writing">Before writing</h2><a id="user-content-before-writing" class="anchor" aria-label="Permalink: Before writing" href="#before-writing"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Use a configured <a href="https://github.com/bkerler/edl">bkerler/edl</a> installation and a
+compatible Firehose programmer. Run the EDL commands from the image directory.
+Verify the partition layout against the table below and the image files against
+<code>SHA256SUMS</code> before writing. Stop on any mismatch. If needed, add
+<code>--loader=/private/programmer.bin</code> to the <code>edl</code> commands.</p>
+<h3 id="entering-edl">Entering EDL</h3><a id="user-content-entering-edl" class="anchor" aria-label="Permalink: Entering EDL" href="#entering-edl"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>If the device is already running this port with USB debugging enabled:</p>
+<div class="highlight highlight-source-shell"><pre>adb reboot bootloader     <span class="pl-c"><span class="pl-c">#</span> lk2nd fastboot</span>
+fastboot oem reboot-edl   <span class="pl-c"><span class="pl-c">#</span> lk2nd -&gt; Qualcomm EDL (05c6:9008)</span></pre></div>
+<p><code>adb reboot edl</code> does not work on these builds; it boots normally. Let each
+fastboot command finish: an interrupted command can leave lk2nd unresponsive
+until the power is unplugged. The lk2nd menu also has an EDL entry, and the
+button method still works: unplug power, hold both volume keys, plug power
+back in.</p>
+<h3 id="back-up-the-device">Back up the device</h3><a id="user-content-back-up-the-device" class="anchor" aria-label="Permalink: Back up the device" href="#back-up-the-device"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Keep original backups outside the image set, including GPT, OEM and persist.
+Back up each partition before its first replacement:</p>
+<div class="highlight highlight-source-shell"><pre>edl r PARTITION /private/BACKUP.img</pre></div>
+<p>Leave GPT, aboot, persist, modem and other stock firmware partitions alone.
+Do not restore another unit's OEM snapshot.</p>
+<h2 id="image-set">Image set</h2><a id="user-content-image-set" class="anchor" aria-label="Permalink: Image set" href="#image-set"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<table>
+<thead>
+<tr>
+<th>Image-set file</th>
+<th>Physical partition</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>boot.img</code></td>
+<td>
+<code>boot</code>, 33,554,432 bytes</td>
+<td>Complete boot image containing signed lk2nd and the Android payload</td>
+</tr>
+<tr>
+<td><code>system.img</code></td>
+<td>
+<code>system</code>, 1,610,612,736 bytes</td>
+<td>Raw EROFS system, including product/system_ext</td>
+</tr>
+<tr>
+<td><code>vendor.img</code></td>
+<td>
+<code>vendor</code>, 402,653,184 bytes</td>
+<td>Raw ext4 vendor</td>
+</tr>
+<tr>
+<td><code>userdata-wipe.img</code></td>
+<td>
+<code>userdata</code>, 4,290,223,616 bytes</td>
+<td>Fresh Android sparse ext4 for <code>/data</code>
+</td>
+</tr>
+<tr>
+<td><code>cache-wipe.img</code></td>
+<td>
+<code>cache</code>, 132,120,576 bytes</td>
+<td>Fresh Android sparse ext4 for <code>/cache</code>
+</td>
+</tr>
+<tr>
+<td><code>metadata-wipe.img</code></td>
+<td>
+<code>oem</code>, 104,857,600 bytes</td>
+<td>Fresh Android sparse ext4 for <code>/metadata</code>
+</td>
+</tr>
+<tr>
+<td><code>recovery.img</code></td>
+<td>
+<code>recovery</code>, 33,554,432 bytes</td>
+<td>Separately AVB1-signed recovery</td>
+</tr>
+</tbody>
+</table>
+<p>A <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/releases">release</a> has these images in the zip whose name ends in <code>-install</code>.
+Unpack that one on the computer; the other zip is the update for a device that already runs a release. <code>EXPANDED.tsv</code> holds
+the expanded sizes and checksums of the wipe images.</p>
+<p>Use boot, system, and vendor images from the same build. The Android build's
+bare <code>boot.img</code> is not a complete boot image and must not be written directly.</p>
+<h2 id="add-the-firmware">Add the firmware</h2><a id="user-content-add-the-firmware" class="anchor" aria-label="Permalink: Add the firmware" href="#add-the-firmware"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>The images hold no firmware of Lenovo or Qualcomm that cannot be shared. Without it, Android has no graphics, sound,
+Wi-Fi, Bluetooth or hardware video, so add it <strong>before</strong> the first start of these images. It stays there with every
+later update; an update refuses to install when it is missing or damaged.</p>
+<p>You need Linux with <code>python3</code>, <code>e2fsprogs</code> and <code>mtools</code>, a checkout of this repository, and two files that you get yourself:</p>
+<ul>
+<li>Lenovo's stock package <code>CD-18781Y.200628.084.zip</code> for this model (SHA-256:
+<code>4356762c02e6d74ee4bb0ef83c9e4dba910453bb5f14fa3ac9ed321ec4bfa686</code>). It has every file that is needed, whatever
+version your device came with. The <a href="https://github.com/pgale/lineage_15.1_Installation_TSV">LineageOS 15.1 guide</a> uses it too.</li>
+<li>The speaker tuning <code>tas5728m_dsp_lenovo_cd-18781y.bin</code>; <a href="building.html#assemble-from-stock-releases">building.md</a> says where it is.</li>
+</ul>
+<p>Make a directory <code>private/</code> in the checkout and put both in it. The package has the vendor image in five pieces; the first commands
+put them together. Run everything from the checkout, with the device in EDL, and stop at the first error:</p>
+<div class="highlight highlight-source-shell"><pre>unzip private/CD-18781Y.200628.084.zip <span class="pl-s"><span class="pl-pds">'</span>*/image/*<span class="pl-pds">'</span></span> -d private
+stock=private/CD-18781Y.200628.084/image
+truncate -s 402653184 private/stock-vendor.img
+<span class="pl-k">for</span> <span class="pl-smi">piece</span> <span class="pl-k">in</span> 1:0 2:262344 3:266392 4:524288 5:528336<span class="pl-k">;</span> <span class="pl-k">do</span>
+  dd if=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$stock</span>/vendor_<span class="pl-smi">${piece<span class="pl-k">%:*</span>}</span>.img<span class="pl-pds">"</span></span> of=private/stock-vendor.img bs=512 seek=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">${piece<span class="pl-k">#*:</span>}</span><span class="pl-pds">"</span></span> conv=notrunc
+<span class="pl-k">done</span>
+tools/extract-firmware.sh --stock <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$stock</span>/NON-HLOS.bin<span class="pl-pds">"</span></span> private/stock-vendor.img \
+  private/tas5728m_dsp_lenovo_cd-18781y.bin private/firmware
+python3 tools/extract-fluence.py --stock-dsp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$stock</span>/adspso.bin<span class="pl-pds">"</span></span> private/stock-vendor.img private/firmware
+edl r resource private/resource.img
+tools/add-firmware.sh private/resource.img private/firmware private/resource-new.img <span class="pl-k">&amp;&amp;</span>
+  edl w resource private/resource-new.img</pre></div>
+<p>The tool only adds the directory <code>tsv/</code>; other files on the partition differ per device and stay as they are. Never format
+this partition and never write the image of another device: for a second device, first move <code>resource.img</code> and
+<code>resource-new.img</code> of the previous one away, then start at <code>edl r resource</code>.</p>
+<p>Firmware from the <code>modem</code>, <code>vendor</code> and <code>dsp</code> partitions of your own device works only for some stock versions. Others have
+older call tuning, and <code>extract-fluence.py</code> refuses it. The mix of two versions in <a href="building.html#3-extract-firmware">building.md</a>
+is accepted as well.</p>
+<p><code>--allow-unknown</code> accepts firmware of a release that is not in <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/config">the lists</a>. It never accepts another
+speaker tuning. Keep <code>resource.img</code> as the backup, and make it before the first start: Android repairs this file system
+when the device was not shut down cleanly.</p>
+<p>Is the firmware damaged, or do you want another release? The tool refuses an image that already has <code>tsv/</code>. Move
+<code>resource-new.img</code> away (and <code>private/firmware</code> for another release), run it again with the <code>resource.img</code> you kept and write
+the result.</p>
+<h2 id="clean-installation">Clean installation</h2><a id="user-content-clean-installation" class="anchor" aria-label="Permalink: Clean installation" href="#clean-installation"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>First <a href="#back-up-the-device">back up the device</a> and <a href="#add-the-firmware">add the firmware</a>.</p>
+<p><strong>A clean install erases user data, cache, and Android metadata.</strong> Write the
+three wipe images together. Use the supplied formatted images, not blank
+partitions. The EDL writer must expand the sparse images and zero <code>DONT_CARE</code>
+ranges; current bkerler/edl does this.</p>
+<div class="highlight highlight-source-shell"><pre>edl w system system.img
+edl w vendor vendor.img
+edl w userdata userdata-wipe.img
+edl w cache cache-wipe.img
+edl w oem metadata-wipe.img
+edl w recovery recovery.img
+edl w boot boot.img</pre></div>
+<p>The recovery is what installs <a href="#on-the-device-without-a-computer">updates</a> later. It only accepts packages signed
+with the key of the system it was made with, so take it from the same image set.</p>
+<p>Then <a href="#verify-the-writes">verify the writes</a> and leave EDL as described there. The section on updating is not for a first
+installation.</p>
+<h2 id="updating-without-wiping-data">Updating without wiping data</h2><a id="user-content-updating-without-wiping-data" class="anchor" aria-label="Permalink: Updating without wiping data" href="#updating-without-wiping-data"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Updates preserve userdata, cache, and the existing ext4 filesystem on OEM.
+The prepared <code>boot.img</code> also writes lk2nd. Write only the three images below.</p>
+<p><strong>The first update from a build that had the firmware in the vendor image</strong> needs one step before that: read <code>vendor</code> and
+<code>resource</code>, <a href="building.html#reuse-a-mixed-profile-vendor-image">extract the firmware</a> and
+<a href="building.html#add-the-private-fluence-firmware">the Fluence files</a> from that vendor image and <a href="#add-the-firmware">add them</a>.
+After writing the new vendor image they are gone from there, and Android starts without graphics, sound and Wi-Fi.</p>
+<div class="highlight highlight-source-shell"><pre>edl w system system.img
+edl w vendor vendor.img
+edl w boot boot.img</pre></div>
+<h3 id="on-the-device-without-a-computer">On the device, without a computer</h3><a id="user-content-on-the-device-without-a-computer" class="anchor" aria-label="Permalink: On the device, without a computer" href="#on-the-device-without-a-computer"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Devices that already have these images can install a signed update package in <strong>Settings &gt; System &gt; System update</strong>: look
+for a new release there, or put the zip on the device and choose it. (In Agile Alpaca 1 the page is called <strong>Update from
+a file</strong> and only takes a zip.) The device checks the package, restarts into recovery, checks the
+firmware and only then writes. Do not unplug the power until Android is back. An update leaves the
+recovery as it is.</p>
+<p>The device only takes packages signed with the same key as the system on it. From a build with another key, such as one you
+built yourself, a release needs a <a href="#clean-installation">clean installation</a>: Android does not accept the
+apps and data of a system signed with another key. The installation also replaces the recovery, which checks the key as well.</p>
+<p><strong>Never install a zip that <code>m otapackage</code> made.</strong> It holds the bare <code>boot.img</code> of the Android build, without lk2nd. The
+device then only starts again through EDL. The package needs the complete <code>boot.img</code> of 33,554,432 bytes.</p>
+<h2 id="recovery">Recovery</h2><a id="user-content-recovery" class="anchor" aria-label="Permalink: Recovery" href="#recovery"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Recovery is not needed for normal boot, but it is for updates from a file. Only flash a recovery image whose boot
+behavior on this model has been confirmed, such as the one of a release:</p>
+<div class="highlight highlight-source-shell"><pre>edl w recovery recovery.img</pre></div>
+<p>Recovery factory reset formats <code>/metadata</code> (OEM) as well as data and cache.
+Android recreates its metadata state on first boot.</p>
+<h2 id="verify-the-writes">Verify the writes</h2><a id="user-content-verify-the-writes" class="anchor" aria-label="Permalink: Verify the writes" href="#verify-the-writes"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Read each written partition back before rebooting:</p>
+<div class="highlight highlight-source-shell"><pre>edl r PARTITION /private/READBACK.img</pre></div>
+<p>An image can be shorter than its partition, so compare only the length of the image:</p>
+<div class="highlight highlight-source-shell"><pre>head -c BYTES /private/READBACK.img <span class="pl-k">|</span> sha256sum</pre></div>
+<p>For <code>boot</code>, <code>system</code>, <code>vendor</code>, <code>recovery</code> and <code>resource</code>, <code>BYTES</code> is the size of the file you wrote (<code>stat -c %s FILE</code>), and the
+result has to equal the checksum of that file. For userdata, cache and metadata, the length and the checksum are
+in <code>EXPANDED.tsv</code>; the files themselves are sparse and have another checksum.</p>
+<p>Is everything equal? Then leave EDL with <code>edl reset</code>. The device starts Android.</p>
+<h2 id="first-boot">First boot</h2><a id="user-content-first-boot" class="anchor" aria-label="Permalink: First boot" href="#first-boot"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>The first boot after a clean install or an update takes about one to two minutes
+instead of about 30 seconds. Android continues compiling apps for a few minutes
+after the UI appears.</p>
+<p>Wi-Fi has occasionally failed to come up on the first boot after a clean
+install. If Settings shows Wi-Fi off and it cannot be switched on, reboot once.</p>
+
+</main>
+<footer class="wrap">
+<p>Unofficial project. Not made, checked or supported by LineageOS, Lenovo, Google or Qualcomm. LineageOS is a trademark of LineageOS LLC; Lenovo and ThinkSmart are trademarks of Lenovo.</p>
+<p><a href="https://github.com/druby-luke/thinksmart-android17-lineageos">Source on GitHub</a></p>
+</footer>
+</body>
+</html>

@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build · LineageOS 24 (Android 17) for the Lenovo ThinkSmart View</title>
+<meta name="description" content="Unofficial LineageOS 24 (Android 17) custom ROM for the Lenovo ThinkSmart View CD-18781Y: releases, install guide, hardware and performance.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+<div class="wrap">
+<a class="brand" href="index.html">ThinkSmart View <span>Android 17</span></a>
+<nav><a href="index.html">Overview</a><a href="install.html">Install</a><a href="changelog.html">Releases</a><a href="hardware.html">Hardware</a><a href="performance.html">Performance</a><a href="internals.html">How it works</a><a href="building.html" aria-current=page>Build</a><a href="extras.html">Extras</a><a href="credits.html">Credits</a></nav>
+</div>
+</header>
+<main class="wrap">
+<p class="note">This page is a copy of <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/docs/building.md">docs/building.md</a>. If they differ, the file in the repository is right.</p><h1 id="build-lineageos-24-for-the-lenovo-thinksmart-view-cd-18781y">Build LineageOS 24 for the Lenovo ThinkSmart View (CD-18781Y)</h1><a id="user-content-build-lineageos-24-for-the-lenovo-thinksmart-view-cd-18781y" class="anchor" aria-label="Permalink: Build LineageOS 24 for the Lenovo ThinkSmart View (CD-18781Y)" href="#build-lineageos-24-for-the-lenovo-thinksmart-view-cd-18781y"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<h2 id="1-set-up-the-build-host">1. Set up the build host</h2><a id="user-content-1-set-up-the-build-host" class="anchor" aria-label="Permalink: 1. Set up the build host" href="#1-set-up-the-build-host"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Use x86-64 Linux, Bash and a case-sensitive filesystem with at least <strong>350 GiB
+free</strong>. Dependencies are listed in the <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/Dockerfile">Dockerfile</a>.</p>
+<p>From this checkout, start the Docker builder:</p>
+<div class="highlight highlight-source-shell"><pre>docker compose build
+docker compose run --rm builder</pre></div>
+<p>Docker starts in <code>/android</code>, a persistent source volume. This checkout is
+mounted at <code>/integration</code>. Set <code>HOST_UID</code> / <code>HOST_GID</code> before building the
+container if needed. On Apple Silicon, enable Docker's amd64/Rosetta emulation.</p>
+<p>On native Linux, install the Dockerfile dependencies and create an empty
+Android source directory instead:</p>
+<div class="highlight highlight-source-shell"><pre>mkdir android-tsv
+<span class="pl-c1">cd</span> android-tsv</pre></div>
+<p>Run the remaining build commands from a new Android source root in the same
+Bash session. In Docker, that is <code>/android</code>.</p>
+<h2 id="2-fetch-sources-and-apply-patches">2. Fetch sources and apply patches</h2><a id="user-content-2-fetch-sources-and-apply-patches" class="anchor" aria-label="Permalink: 2. Fetch sources and apply patches" href="#2-fetch-sources-and-apply-patches"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<div class="highlight highlight-source-shell"><pre>DEVICE=device/lenovo/thinksmart
+mkdir -p device/lenovo
+git clone --recurse-submodules https://github.com/salaman/tsv-lineage.git <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span><span class="pl-pds">"</span></span></pre></div>
+<p>To build from this checkout instead, replace the <code>git clone</code> command with:</p>
+<div class="highlight highlight-source-shell"><pre>cp -a /integration <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span><span class="pl-pds">"</span></span>
+git -C <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span><span class="pl-pds">"</span></span> submodule update --init --recursive</pre></div>
+<p>Outside Docker, replace <code>/integration</code> with this checkout's absolute path.
+Use a real device directory, not a symlink.</p>
+<p><code>repo init</code> reads the manifest from the device-tree commit in <code>SOURCE_REV</code>.
+Commit any manifest edits before syncing:</p>
+<div class="highlight highlight-source-shell"><pre>SOURCE_REV=<span class="pl-s"><span class="pl-pds">$(</span>git -C <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span><span class="pl-pds">"</span></span> rev-parse HEAD<span class="pl-pds">)</span></span>
+repo init -u <span class="pl-s"><span class="pl-pds">"</span>file://<span class="pl-smi">$PWD</span>/<span class="pl-smi">$DEVICE</span><span class="pl-pds">"</span></span> \
+  -b <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$SOURCE_REV</span><span class="pl-pds">"</span></span> -m manifests/locked.xml --git-lfs
+repo sync -c --no-tags --no-clone-bundle --fail-fast -j4
+bash <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span>/tools/apply-patches.sh<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PWD</span><span class="pl-pds">"</span></span></pre></div>
+<p>Apply queues <strong>once to clean projects</strong>. Patches run in numbered filename order
+within each project; there are no <code>series</code> files. The helper
+leaves uncommitted changes and stops on errors without resetting sources.</p>
+<p>Scripts and patches require LF line endings; <code>.gitattributes</code> enforces this
+for new checkouts.</p>
+<h3 id="update-an-existing-source-tree">Update an existing source tree</h3><a id="user-content-update-an-existing-source-tree" class="anchor" aria-label="Permalink: Update an existing source tree" href="#update-an-existing-source-tree"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Before syncing a new manifest revision, return the patched projects to a clean
+state so you can reapply the queues. The commands below discard uncommitted
+changes and remove untracked files in those projects. Save any local work first.</p>
+<div class="highlight highlight-source-shell"><pre>find <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span>/patches<span class="pl-pds">"</span></span> -name <span class="pl-s"><span class="pl-pds">'</span>*.patch<span class="pl-pds">'</span></span> -exec dirname {} <span class="pl-cce">\;</span> <span class="pl-k">|</span> sort -u \
+  <span class="pl-k">|</span> sed <span class="pl-s"><span class="pl-pds">"</span>s#^<span class="pl-smi">$DEVICE</span>/patches/##<span class="pl-pds">"</span></span> <span class="pl-k">|</span> <span class="pl-k">while</span> <span class="pl-c1">read</span> -r project<span class="pl-k">;</span> <span class="pl-k">do</span>
+    git -C <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$project</span><span class="pl-pds">"</span></span> reset -q --hard <span class="pl-k">&amp;&amp;</span> git -C <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$project</span><span class="pl-pds">"</span></span> clean -fdq
+  <span class="pl-k">done</span></pre></div>
+<p>Then set <code>SOURCE_REV</code> to the new device-tree commit, repeat <code>repo init</code> and
+<code>repo sync</code>, and apply the patch queues again. If a changed manifest remote
+causes <code>repo sync</code> to report a project mismatch, rerun with <code>--force-sync</code>
+only after confirming the affected project has no local changes.</p>
+<h2 id="3-extract-firmware">3. Extract firmware</h2><a id="user-content-3-extract-firmware" class="anchor" aria-label="Permalink: 3. Extract firmware" href="#3-extract-firmware"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>For release builds, use the <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/config/firmware-CD_18781Y.211116.114-v111-adsp-wifi.sha256">mixed 211116.114 profile</a>.
+Assemble it from two stock releases or extract it from a vendor image that
+already contains the mixed profile: one made before the firmware moved out of the
+images. Newer vendor images hold only links. Keep the firmware private.</p>
+<p>The firmware is not part of the images. It goes on the <code>resource</code> partition of the device, once, with
+<a href="install.html#add-the-firmware"><code>tools/add-firmware.sh</code></a>. <code>m</code> does not need it.</p>
+<p>With Docker, keep inputs in this checkout's <code>private/</code> directory. In the build
+shell, set:</p>
+<div class="highlight highlight-source-shell"><pre>PRIVATE=/integration/private</pre></div>
+<p>On native Linux, set <code>PRIVATE</code> to the absolute path of the input directory.</p>
+<h3 id="assemble-from-stock-releases">Assemble from stock releases</h3><a id="user-content-assemble-from-stock-releases" class="anchor" aria-label="Permalink: Assemble from stock releases" href="#assemble-from-stock-releases"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Origin</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ADSP, Venus, Bluetooth</td>
+<td>Stock <code>modem</code> partition</td>
+</tr>
+<tr>
+<td>GPU zap</td>
+<td>Stock <code>vendor</code> partition; not <code>modem/image/gfx.mdt</code>
+</td>
+</tr>
+<tr>
+<td>Wi-Fi</td>
+<td>Stock modem board/firmware/OTP; the helper creates the ath10k container</td>
+</tr>
+<tr>
+<td>Speaker DSP tuning</td>
+<td>
+<a href="https://gitlab.com/kaechele/postmarketos-vendor-lenovo-cd-18781y" rel="nofollow">Community board firmware</a>, <code>sound/tas5728m_dsp_lenovo_cd-18781y.bin</code>
+</td>
+</tr>
+</tbody>
+</table>
+<p>Keep each release's modem and vendor images together. Use the community speaker
+tuning file for both releases; the extractor converts and verifies it.</p>
+<p>For <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/config/firmware-CD_18781Y.211116.114.sha256">211116.114</a>, the source is
+<code>ota.211116.1637047970.V114-user.zip</code> (SHA-256:
+<code>c41625b1ce3ee125841a524f8f7d80c166bff2937da328b5badf54ca38b1bf29</code>).
+Save <code>firmware-update/NON-HLOS.bin</code> as <code>modem-v114.img</code> and reconstruct
+<code>vendor-v114.img</code> from <code>vendor.transfer.list</code> and <code>vendor.new.dat.br</code>. The
+OTA does not include the separate DSP image used for Fluence.</p>
+<p>Alternatively, read <code>modem</code> and <code>vendor</code> from a device running stock Android.
+On the host, from this checkout, use EDL (example for 211116.114):</p>
+<div class="highlight highlight-source-shell"><pre>mkdir -p private
+edl r modem private/modem-v114.img
+edl r vendor private/vendor-v114.img</pre></div>
+<p>If you have root ADB and a read-only <code>/vendor</code> mount, you can read the same
+stock partitions instead:</p>
+<div class="highlight highlight-source-shell"><pre>mkdir -p private
+adb exec-out cat /dev/block/by-name/modem <span class="pl-k">&gt;</span> private/modem-v114.img
+adb exec-out cat /dev/block/by-name/vendor <span class="pl-k">&gt;</span> private/vendor-v114.img</pre></div>
+<p>Place the stock 210507.111 inputs alongside those files as <code>modem-v111.img</code> and
+<code>vendor-v111.img</code>. In the build shell, extract each pair to a separate directory.
+Repeat this command with <code>v111</code> in place of <code>v114</code> for the older release:</p>
+<div class="highlight highlight-source-shell"><pre>bash <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span>/tools/extract-firmware.sh<span class="pl-pds">"</span></span> --stock \
+  <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/modem-v114.img<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/vendor-v114.img<span class="pl-pds">"</span></span> \
+  <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/tas5728m_dsp_lenovo_cd-18781y.bin<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware-v114<span class="pl-pds">"</span></span></pre></div>
+<p>Once both extractions succeed, use V114 as the base and take the ADSP files and
+Wi-Fi firmware from V111. Leave <code>$PRIVATE/firmware</code> absent until this step:</p>
+<div class="highlight highlight-source-shell"><pre><span class="pl-c1">test</span> <span class="pl-k">!</span> -e <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware<span class="pl-pds">"</span></span> <span class="pl-k">&amp;&amp;</span>
+  cp -a <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware-v114<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware<span class="pl-pds">"</span></span> <span class="pl-k">&amp;&amp;</span>
+  cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware-v111<span class="pl-pds">"</span></span>/adsp.<span class="pl-k">*</span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware/<span class="pl-pds">"</span></span> <span class="pl-k">&amp;&amp;</span>
+  cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware-v111/ath10k/QCA9379/hw1.0/firmware-sdio-5.bin<span class="pl-pds">"</span></span> \
+    <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware/ath10k/QCA9379/hw1.0/<span class="pl-pds">"</span></span></pre></div>
+<h3 id="reuse-a-mixed-profile-vendor-image">Reuse a mixed-profile vendor image</h3><a id="user-content-reuse-a-mixed-profile-vendor-image" class="anchor" aria-label="Permalink: Reuse a mixed-profile vendor image" href="#reuse-a-mixed-profile-vendor-image"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Instead of assembling from stock, use a raw vendor image from a build known to
+contain the mixed profile. To read it from a device that runs such a build, use root ADB
+with <code>/vendor</code> mounted read-only. On the host, from this checkout:</p>
+<div class="highlight highlight-source-shell"><pre>mkdir -p private
+adb exec-out cat /dev/block/by-name/vendor <span class="pl-k">&gt;</span> private/vendor.img</pre></div>
+<p>In the build shell, extract the firmware:</p>
+<div class="highlight highlight-source-shell"><pre>bash <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span>/tools/extract-firmware.sh<span class="pl-pds">"</span></span> --android-vendor \
+  <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/vendor.img<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware<span class="pl-pds">"</span></span></pre></div>
+<h3 id="verify-the-release-profile">Verify the release profile</h3><a id="user-content-verify-the-release-profile" class="anchor" aria-label="Permalink: Verify the release profile" href="#verify-the-release-profile"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Check the firmware tree before adding Fluence:</p>
+<div class="highlight highlight-source-shell"><pre>(cd <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware<span class="pl-pds">"</span></span> <span class="pl-k">&amp;&amp;</span> sha256sum --check \
+  <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$OLDPWD</span>/<span class="pl-smi">$DEVICE</span><span class="pl-pds">"</span></span>/config/firmware-CD_18781Y.211116.114-v111-adsp-wifi.sha256)</pre></div>
+<p>For a comparison build, you can extract a single stock release directly to
+<code>$PRIVATE/firmware</code>. The <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/config">stock checksum sets</a> list the known
+profiles. To try an unlisted version, put <code>--allow-unknown</code> before <code>--stock</code>
+or <code>--android-vendor</code>. This accepts an unknown set with a warning; required
+files and the calibrated speaker checksum still have to pass. It does not
+establish compatibility.</p>
+<h3 id="add-the-private-fluence-firmware">Add the private Fluence firmware</h3><a id="user-content-add-the-private-fluence-firmware" class="anchor" aria-label="Permalink: Add the private Fluence firmware" href="#add-the-private-fluence-firmware"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>The speech recognition and call routes need this firmware. Use a raw stock Android vendor
+image and Lenovo's <code>adspso.bin</code> (or read <code>dsp</code> with <code>edl r dsp private/dsp.img</code>)
+as the inputs below. Move any existing
+<code>$PRIVATE/firmware/thinksmart/fluence</code> directory aside first; the extractor
+will not overwrite it.</p>
+<div class="highlight highlight-source-shell"><pre>python3 <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span>/tools/extract-fluence.py<span class="pl-pds">"</span></span> --stock-dsp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/dsp.img<span class="pl-pds">"</span></span> \
+  <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/stock-vendor.img<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/firmware<span class="pl-pds">"</span></span></pre></div>
+<p>To reuse the packaged files from an older private vendor image with both Fluence
+routes, pass that image and omit <code>--stock-dsp</code>. For older or recognition-only
+vendor images, use the stock inputs. The extractor requires matching hashes.
+See <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/blob/main/audio/fluence/README.md">Fluence audio</a> for runtime behavior and diagnostics.</p>
+<h2 id="4-build-android-images">4. Build Android images</h2><a id="user-content-4-build-android-images" class="anchor" aria-label="Permalink: 4. Build Android images" href="#4-build-android-images"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<div class="highlight highlight-source-shell"><pre><span class="pl-c1">source</span> build/envsetup.sh
+lunch lineage_thinksmart cp2a userdebug
+m bootimage recoveryimage systemimage vendorimage</pre></div>
+<p>Use <code>vendorimage</code>, not <code>vendorimage-nodeps</code>, to include required build
+dependencies such as kernel modules.</p>
+<p>Boots are quiet by default; ADB <code>logcat</code> and <code>dmesg</code> remain available. For
+on-screen diagnostics, export <code>THINKSMART_BOOT_CONSOLE=true</code> before <code>lunch</code>.</p>
+<p>For the experimental software echo cancellation build, export
+<code>THINKSMART_VOICE_AEC=true</code> before <code>lunch</code> and build <code>vendorimage</code>.
+Unset the variable for the standard build.</p>
+<p>A release gets its name as build number: export <code>BUILD_NUMBER=agile-alpaca-1</code> before <code>m</code>, always two lowercase words and
+a number. <strong>Settings &gt; System &gt; System update</strong> then shows "Agile Alpaca 1"; it calls any other build a test build.
+Newer or older is decided by the build time, never by the name. Use a name for one build only (a rebuild needs a new one) and
+unset it afterwards: Android sees two builds with the same name as the same system and keeps its caches.</p>
+<p>Set the output paths and add Android's host tools to <code>PATH</code>. Use an output
+directory that does not already exist so the image set cannot pick up files
+from an earlier build:</p>
+<div class="highlight highlight-source-shell"><pre>PRODUCT=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PWD</span>/out/target/product/thinksmart<span class="pl-pds">"</span></span>
+FLASH=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PWD</span>/flash-images<span class="pl-pds">"</span></span>
+<span class="pl-k">export</span> PATH=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PWD</span>/out/host/linux-x86/bin:<span class="pl-smi">$PATH</span><span class="pl-pds">"</span></span>
+mkdir <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span><span class="pl-pds">"</span></span></pre></div>
+<h2 id="5-build-lk2nd-optional">5. Build lk2nd (optional)</h2><a id="user-content-5-build-lk2nd-optional" class="anchor" aria-label="Permalink: 5. Build lk2nd (optional)" href="#5-build-lk2nd-optional"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Skip this step if you will preserve the installed lk2nd. To build a new loader,
+install the ARM32 toolchain and Python signing dependencies listed in the
+<a href="https://github.com/msm8916-mainline/lk2nd/blob/main/Documentation/building.md">upstream build guide</a>.
+Clone lk2nd, or set <code>LK2ND</code> to an existing checkout:</p>
+<div class="highlight highlight-source-shell"><pre>LK2ND=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$HOME</span>/lk2nd<span class="pl-pds">"</span></span>
+git clone https://github.com/msm8916-mainline/lk2nd.git <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$LK2ND</span><span class="pl-pds">"</span></span>
+make -C <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$LK2ND</span><span class="pl-pds">"</span></span> SIGN_BOOTIMG=1 LK2ND_QCDTBS= DEBUG=0 lk2nd-msm8953</pre></div>
+<p>Signing and empty QCDT are required for this model. <code>DEBUG</code> defaults to <code>1</code>;
+display logging is off unless <code>DEBUG_FBCON=1</code>, so <code>DEBUG_FBCON=0</code> is unnecessary.
+The loader is <code>build-lk2nd-msm8953/lk2nd.img</code> inside the lk2nd checkout.
+Upstream uses public test signing credentials, not a private secure-boot key.</p>
+<h2 id="6-prepare-boot-system-and-vendor-images">6. Prepare boot, system and vendor images</h2><a id="user-content-6-prepare-boot-system-and-vendor-images" class="anchor" aria-label="Permalink: 6. Prepare boot, system and vendor images" href="#6-prepare-boot-system-and-vendor-images"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Pair the Android boot payload with the DTB from the same build:</p>
+<div class="highlight highlight-source-shell"><pre>DTB=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/obj/KERNEL_OBJ/arch/arm64/boot/dts/qcom/apq8053-lenovo-cd-18781y.dtb<span class="pl-pds">"</span></span></pre></div>
+<p>Choose one of the following boot-image recipes.</p>
+<h3 id="preserve-the-installed-lk2nd">Preserve the installed lk2nd</h3><a id="user-content-preserve-the-installed-lk2nd" class="anchor" aria-label="Permalink: Preserve the installed lk2nd" href="#preserve-the-installed-lk2nd"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Use this device's full physical 32 MiB boot backup containing lk2nd, never
+another unit's. Reuse an existing backup while the installed lk2nd is unchanged.</p>
+<p>If you need a new backup, read it on the host from this checkout with root ADB,
+or use the EDL backup command in the <a href="install.html">flashing guide</a>:</p>
+<div class="highlight highlight-source-shell"><pre>mkdir -p private
+adb exec-out cat /dev/block/by-name/boot <span class="pl-k">&gt;</span> private/original-physical-boot.img</pre></div>
+<p>Then, in the build shell:</p>
+<div class="highlight highlight-source-shell"><pre>python3 <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span>/tools/prepare-boot.py<span class="pl-pds">"</span></span> \
+  --existing-boot <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRIVATE</span>/original-physical-boot.img<span class="pl-pds">"</span></span> \
+  --payload <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/boot.img<span class="pl-pds">"</span></span> --dtb <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DTB</span><span class="pl-pds">"</span></span> --output <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/boot.img<span class="pl-pds">"</span></span></pre></div>
+<h3 id="include-a-new-lk2nd">Include a new lk2nd</h3><a id="user-content-include-a-new-lk2nd" class="anchor" aria-label="Permalink: Include a new lk2nd" href="#include-a-new-lk2nd"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Use the signed loader from step 5. The helper checks layout, not signature
+authenticity.</p>
+<div class="highlight highlight-source-shell"><pre>python3 <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span>/tools/prepare-boot.py<span class="pl-pds">"</span></span> \
+  --lk2nd <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$LK2ND</span>/build-lk2nd-msm8953/lk2nd.img<span class="pl-pds">"</span></span> \
+  --payload <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/boot.img<span class="pl-pds">"</span></span> --dtb <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DTB</span><span class="pl-pds">"</span></span> --output <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/boot.img<span class="pl-pds">"</span></span></pre></div>
+<h3 id="convert-system-and-vendor-to-raw-images">Convert system and vendor to raw images</h3><a id="user-content-convert-system-and-vendor-to-raw-images" class="anchor" aria-label="Permalink: Convert system and vendor to raw images" href="#convert-system-and-vendor-to-raw-images"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<div class="highlight highlight-source-shell"><pre>simg2img <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/system.img<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/system.img<span class="pl-pds">"</span></span>
+simg2img <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/vendor.img<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/vendor.img<span class="pl-pds">"</span></span></pre></div>
+<h2 id="7-generate-clean-install-wipe-images">7. Generate clean-install wipe images</h2><a id="user-content-7-generate-clean-install-wipe-images" class="anchor" aria-label="Permalink: 7. Generate clean-install wipe images" href="#7-generate-clean-install-wipe-images"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Skip this step for data-preserving updates. Generate fresh filesystems, never
+use device userdata or metadata snapshots.</p>
+<div class="highlight highlight-source-shell"><pre>m userdataimage cacheimage</pre></div>
+<h3 id="userdata">Userdata</h3><a id="user-content-userdata" class="anchor" aria-label="Permalink: Userdata" href="#userdata"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Enable ext4 encryption and per-file verity before first boot:</p>
+<div class="highlight highlight-source-shell"><pre>simg2img <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/userdata.img<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/userdata-fbe.raw.img<span class="pl-pds">"</span></span>
+tune2fs -O encrypt,verity <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/userdata-fbe.raw.img<span class="pl-pds">"</span></span>
+e2fsck -f -n <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/userdata-fbe.raw.img<span class="pl-pds">"</span></span>
+img2simg <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/userdata-fbe.raw.img<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/userdata-wipe.img<span class="pl-pds">"</span></span>
+rm -- <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/userdata-fbe.raw.img<span class="pl-pds">"</span></span></pre></div>
+<h3 id="cache">Cache</h3><a id="user-content-cache" class="anchor" aria-label="Permalink: Cache" href="#cache"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<div class="highlight highlight-source-shell"><pre>cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/cache.img<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/cache-wipe.img<span class="pl-pds">"</span></span></pre></div>
+<h3 id="metadata-oem">Metadata (OEM)</h3><a id="user-content-metadata-oem" class="anchor" aria-label="Permalink: Metadata (OEM)" href="#metadata-oem"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Create a journaled ext4 filesystem for the OEM partition using the compiled
+SELinux contexts from this Android build.</p>
+<div class="highlight highlight-source-shell"><pre>mkdir <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/empty-metadata<span class="pl-pds">"</span></span>
+mkuserimg_mke2fs -s -T 0 -I 256 -L metadata \
+  <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/empty-metadata<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/metadata-wipe.img<span class="pl-pds">"</span></span> ext4 /metadata 104857600 \
+  <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/obj/ETC/file_contexts.bin_intermediates/file_contexts.bin<span class="pl-pds">"</span></span>
+rmdir <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/empty-metadata<span class="pl-pds">"</span></span></pre></div>
+<h2 id="8-prepare-recovery-optional">8. Prepare recovery (optional)</h2><a id="user-content-8-prepare-recovery-optional" class="anchor" aria-label="Permalink: 8. Prepare recovery (optional)" href="#8-prepare-recovery-optional"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Recovery does not contain lk2nd. Sign it separately for <code>/recovery</code> using the
+lk2nd checkout and signing dependencies from step 5:</p>
+<div class="highlight highlight-source-shell"><pre>python3 <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$LK2ND</span>/lk2nd/scripts/bootsignature.py<span class="pl-pds">"</span></span> -s -t /recovery \
+  -k <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$LK2ND</span>/lk2nd/certs/verity.pk8<span class="pl-pds">"</span></span> -c <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$LK2ND</span>/lk2nd/certs/verity.x509.pem<span class="pl-pds">"</span></span> \
+  -i <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/recovery.img<span class="pl-pds">"</span></span> -o <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/recovery.img<span class="pl-pds">"</span></span>
+<span class="pl-c1">printf</span> %s SEANDROIDENFORCE <span class="pl-k">&gt;&gt;</span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/recovery.img<span class="pl-pds">"</span></span>
+<span class="pl-c1">test</span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-s"><span class="pl-pds">$(</span>stat -c %s <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/recovery.img<span class="pl-pds">"</span></span><span class="pl-pds">)</span></span><span class="pl-pds">"</span></span> -le 33554432 \
+  <span class="pl-k">&amp;&amp;</span> truncate -s 33554432 <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/recovery.img<span class="pl-pds">"</span></span></pre></div>
+<p>This uses upstream public test credentials. Confirm recovery boots on this
+device before distributing it; signing alone does not make it boot-compatible.</p>
+<h2 id="9-add-flashing-instructions-and-checksums">9. Add flashing instructions and checksums</h2><a id="user-content-9-add-flashing-instructions-and-checksums" class="anchor" aria-label="Permalink: 9. Add flashing instructions and checksums" href="#9-add-flashing-instructions-and-checksums"><span aria-hidden="true" class="octicon octicon-link"></span></a>
+<p>Copy the flashing guide:</p>
+<div class="highlight highlight-source-shell"><pre>cp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$DEVICE</span>/docs/flashing.md<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/FLASHING.md<span class="pl-pds">"</span></span></pre></div>
+<p>If you generated wipe images, append their expanded sizes and hashes for
+readback verification:</p>
+<div class="highlight highlight-source-shell"><pre>(
+  <span class="pl-c1">set</span> -e
+  <span class="pl-c1">printf</span> <span class="pl-s"><span class="pl-pds">'</span>\n## Expanded wipe-image checksums\n\n<span class="pl-pds">'</span></span>
+  <span class="pl-c1">printf</span> <span class="pl-s"><span class="pl-pds">'</span>| Image | Expanded bytes | SHA-256 |\n|---|---:|---|\n<span class="pl-pds">'</span></span>
+  <span class="pl-k">for</span> <span class="pl-smi">image</span> <span class="pl-k">in</span> userdata cache metadata<span class="pl-k">;</span> <span class="pl-k">do</span>
+    raw=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$PRODUCT</span>/<span class="pl-smi">$image</span>-readback.raw.img<span class="pl-pds">"</span></span>
+    simg2img <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/<span class="pl-smi">$image</span>-wipe.img<span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$raw</span><span class="pl-pds">"</span></span>
+    bytes=<span class="pl-s"><span class="pl-pds">$(</span>stat -c %s <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$raw</span><span class="pl-pds">"</span></span><span class="pl-pds">)</span></span>
+    digest=<span class="pl-s"><span class="pl-pds">$(</span>sha256sum <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$raw</span><span class="pl-pds">"</span></span><span class="pl-pds">)</span></span>
+    <span class="pl-c1">printf</span> <span class="pl-s"><span class="pl-pds">'</span>| `%s-wipe.img` | %s | `%s` |\n<span class="pl-pds">'</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$image</span><span class="pl-pds">"</span></span> \
+      <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$bytes</span><span class="pl-pds">"</span></span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">${digest<span class="pl-k">%%</span> <span class="pl-k">*</span>}</span><span class="pl-pds">"</span></span>
+    rm -- <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$raw</span><span class="pl-pds">"</span></span>
+  <span class="pl-k">done</span>
+) <span class="pl-k">&gt;&gt;</span> <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span>/FLASHING.md<span class="pl-pds">"</span></span></pre></div>
+<p>Finally, checksum the prepared images and guide:</p>
+<div class="highlight highlight-source-shell"><pre>(cd <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$FLASH</span><span class="pl-pds">"</span></span> <span class="pl-k">&amp;&amp;</span> sha256sum <span class="pl-k">*</span>.img FLASHING.md <span class="pl-k">&gt;</span> SHA256SUMS)</pre></div>
+<p>The prepared files are in <code>flash-images/</code>. Follow the <a href="install.html">flashing guide</a>
+for installation or updates.</p>
+
+</main>
+<footer class="wrap">
+<p>Unofficial project. Not made, checked or supported by LineageOS, Lenovo, Google or Qualcomm. LineageOS is a trademark of LineageOS LLC; Lenovo and ThinkSmart are trademarks of Lenovo.</p>
+<p><a href="https://github.com/druby-luke/thinksmart-android17-lineageos">Source on GitHub</a></p>
+</footer>
+</body>
+</html>
