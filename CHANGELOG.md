@@ -2,6 +2,14 @@
 
 What changes for you as a user, newest first. Every quarter gets a new animal; the number starts at 1 and goes up with each release in that quarter.
 
+## Agile Alpaca 3
+
+### New
+- **You see it when the microphone or the camera goes on or off.** Press the microphone button or move the camera slider, and a short message says "Microphone turned off" or "Camera turned on". It also shows above the lock screen and above a full-screen app, in the language of the device. If the button or slider also works as the power key, you see the message when it turns the screen on, not when it turns the screen off.
+
+### Fixed
+- After a change of user, Android no longer thinks that a switched-off microphone or camera is on.
+
 ## Agile Alpaca 2
 
 ### New
