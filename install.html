@@ -28,8 +28,9 @@ Verify the partition layout against the table below and the image files against
 <code>--loader=/private/programmer.bin</code> to the <code>edl</code> commands.</p>
 <h3 id="entering-edl">Entering EDL</h3><a id="user-content-entering-edl" class="anchor" aria-label="Permalink: Entering EDL" href="#entering-edl"><span aria-hidden="true" class="octicon octicon-link"></span></a>
 <p>If the device is already running this port with USB debugging enabled:</p>
-<div class="highlight highlight-source-shell"><pre>adb reboot bootloader     <span class="pl-c"><span class="pl-c">#</span> lk2nd fastboot</span>
-fastboot oem reboot-edl   <span class="pl-c"><span class="pl-c">#</span> lk2nd -&gt; Qualcomm EDL (05c6:9008)</span></pre></div>
+<pre lang="sh"><code>adb reboot bootloader     # lk2nd fastboot
+fastboot oem reboot-edl   # lk2nd -&gt; Qualcomm EDL (05c6:9008)
+</code></pre>
 <p><code>adb reboot edl</code> does not work on these builds; it boots normally. Let each
 fastboot command finish: an interrupted command can leave lk2nd unresponsive
 until the power is unplugged. The lk2nd menu also has an EDL entry, and the
@@ -38,7 +39,8 @@ back in.</p>
 <h3 id="back-up-the-device">Back up the device</h3><a id="user-content-back-up-the-device" class="anchor" aria-label="Permalink: Back up the device" href="#back-up-the-device"><span aria-hidden="true" class="octicon octicon-link"></span></a>
 <p>Keep original backups outside the image set, including GPT, OEM and persist.
 Back up each partition before its first replacement:</p>
-<div class="highlight highlight-source-shell"><pre>edl r PARTITION /private/BACKUP.img</pre></div>
+<pre lang="sh"><code>edl r PARTITION /private/BACKUP.img
+</code></pre>
 <p>Leave GPT, aboot, persist, modem and other stock firmware partitions alone.
 Do not restore another unit's OEM snapshot.</p>
 <h2 id="image-set">Image set</h2><a id="user-content-image-set" class="anchor" aria-label="Permalink: Image set" href="#image-set"><span aria-hidden="true" class="octicon octicon-link"></span></a>
@@ -116,18 +118,19 @@ version your device came with. The <a href="https://github.com/pgale/lineage_15.
 </ul>
 <p>Make a directory <code>private/</code> in the checkout and put both in it. The package has the vendor image in five pieces; the first commands
 put them together. Run everything from the checkout, with the device in EDL, and stop at the first error:</p>
-<div class="highlight highlight-source-shell"><pre>unzip private/CD-18781Y.200628.084.zip <span class="pl-s"><span class="pl-pds">'</span>*/image/*<span class="pl-pds">'</span></span> -d private
+<pre lang="sh"><code>unzip private/CD-18781Y.200628.084.zip '*/image/*' -d private
 stock=private/CD-18781Y.200628.084/image
 truncate -s 402653184 private/stock-vendor.img
-<span class="pl-k">for</span> <span class="pl-smi">piece</span> <span class="pl-k">in</span> 1:0 2:262344 3:266392 4:524288 5:528336<span class="pl-k">;</span> <span class="pl-k">do</span>
-  dd if=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$stock</span>/vendor_<span class="pl-smi">${piece<span class="pl-k">%:*</span>}</span>.img<span class="pl-pds">"</span></span> of=private/stock-vendor.img bs=512 seek=<span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">${piece<span class="pl-k">#*:</span>}</span><span class="pl-pds">"</span></span> conv=notrunc
-<span class="pl-k">done</span>
-tools/extract-firmware.sh --stock <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$stock</span>/NON-HLOS.bin<span class="pl-pds">"</span></span> private/stock-vendor.img \
+for piece in 1:0 2:262344 3:266392 4:524288 5:528336; do
+  dd if="$stock/vendor_${piece%:*}.img" of=private/stock-vendor.img bs=512 seek="${piece#*:}" conv=notrunc
+done
+tools/extract-firmware.sh --stock "$stock/NON-HLOS.bin" private/stock-vendor.img \
   private/tas5728m_dsp_lenovo_cd-18781y.bin private/firmware
-python3 tools/extract-fluence.py --stock-dsp <span class="pl-s"><span class="pl-pds">"</span><span class="pl-smi">$stock</span>/adspso.bin<span class="pl-pds">"</span></span> private/stock-vendor.img private/firmware
+python3 tools/extract-fluence.py --stock-dsp "$stock/adspso.bin" private/stock-vendor.img private/firmware
 edl r resource private/resource.img
-tools/add-firmware.sh private/resource.img private/firmware private/resource-new.img <span class="pl-k">&amp;&amp;</span>
-  edl w resource private/resource-new.img</pre></div>
+tools/add-firmware.sh private/resource.img private/firmware private/resource-new.img &amp;&amp;
+  edl w resource private/resource-new.img
+</code></pre>
 <p>The tool only adds the directory <code>tsv/</code>; other files on the partition differ per device and stay as they are. Never format
 this partition and never write the image of another device: for a second device, first move <code>resource.img</code> and
 <code>resource-new.img</code> of the previous one away, then start at <code>edl r resource</code>.</p>
@@ -146,13 +149,14 @@ the result.</p>
 three wipe images together. Use the supplied formatted images, not blank
 partitions. The EDL writer must expand the sparse images and zero <code>DONT_CARE</code>
 ranges; current bkerler/edl does this.</p>
-<div class="highlight highlight-source-shell"><pre>edl w system system.img
+<pre lang="sh"><code>edl w system system.img
 edl w vendor vendor.img
 edl w userdata userdata-wipe.img
 edl w cache cache-wipe.img
 edl w oem metadata-wipe.img
 edl w recovery recovery.img
-edl w boot boot.img</pre></div>
+edl w boot boot.img
+</code></pre>
 <p>The recovery is what installs <a href="#on-the-device-without-a-computer">updates</a> later. It only accepts packages signed
 with the key of the system it was made with, so take it from the same image set.</p>
 <p>Then <a href="#verify-the-writes">verify the writes</a> and leave EDL as described there. The section on updating is not for a first
@@ -164,9 +168,10 @@ The prepared <code>boot.img</code> also writes lk2nd. Write only the three image
 <code>resource</code>, <a href="building.html#reuse-a-mixed-profile-vendor-image">extract the firmware</a> and
 <a href="building.html#add-the-private-fluence-firmware">the Fluence files</a> from that vendor image and <a href="#add-the-firmware">add them</a>.
 After writing the new vendor image they are gone from there, and Android starts without graphics, sound and Wi-Fi.</p>
-<div class="highlight highlight-source-shell"><pre>edl w system system.img
+<pre lang="sh"><code>edl w system system.img
 edl w vendor vendor.img
-edl w boot boot.img</pre></div>
+edl w boot boot.img
+</code></pre>
 <h3 id="on-the-device-without-a-computer">On the device, without a computer</h3><a id="user-content-on-the-device-without-a-computer" class="anchor" aria-label="Permalink: On the device, without a computer" href="#on-the-device-without-a-computer"><span aria-hidden="true" class="octicon octicon-link"></span></a>
 <p>Devices that already have these images can install a signed update package in <strong>Settings &gt; System &gt; System update</strong>: look
 for a new release there, or put the zip on the device and choose it. (In Agile Alpaca 1 the page is called <strong>Update from
@@ -181,14 +186,17 @@ device then only starts again through EDL. The package needs the complete <code>
 <h2 id="recovery">Recovery</h2><a id="user-content-recovery" class="anchor" aria-label="Permalink: Recovery" href="#recovery"><span aria-hidden="true" class="octicon octicon-link"></span></a>
 <p>Recovery is not needed for normal boot, but it is for updates from a file. Only flash a recovery image whose boot
 behavior on this model has been confirmed, such as the one of a release:</p>
-<div class="highlight highlight-source-shell"><pre>edl w recovery recovery.img</pre></div>
+<pre lang="sh"><code>edl w recovery recovery.img
+</code></pre>
 <p>Recovery factory reset formats <code>/metadata</code> (OEM) as well as data and cache.
 Android recreates its metadata state on first boot.</p>
 <h2 id="verify-the-writes">Verify the writes</h2><a id="user-content-verify-the-writes" class="anchor" aria-label="Permalink: Verify the writes" href="#verify-the-writes"><span aria-hidden="true" class="octicon octicon-link"></span></a>
 <p>Read each written partition back before rebooting:</p>
-<div class="highlight highlight-source-shell"><pre>edl r PARTITION /private/READBACK.img</pre></div>
+<pre lang="sh"><code>edl r PARTITION /private/READBACK.img
+</code></pre>
 <p>An image can be shorter than its partition, so compare only the length of the image:</p>
-<div class="highlight highlight-source-shell"><pre>head -c BYTES /private/READBACK.img <span class="pl-k">|</span> sha256sum</pre></div>
+<pre lang="sh"><code>head -c BYTES /private/READBACK.img | sha256sum
+</code></pre>
 <p>For <code>boot</code>, <code>system</code>, <code>vendor</code>, <code>recovery</code> and <code>resource</code>, <code>BYTES</code> is the size of the file you wrote (<code>stat -c %s FILE</code>), and the
 result has to equal the checksum of that file. For userdata, cache and metadata, the length and the checksum are
 in <code>EXPANDED.tsv</code>; the files themselves are sparse and have another checksum.</p>
