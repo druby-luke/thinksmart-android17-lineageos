@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- The Wi-Fi chip cannot look for known networks by itself. Without this Android tries for ten
+         seconds after a lost connection and then never again until the screen turns on. -->
+    <bool name="config_wifiSwPnoEnabled">true</bool>
+    <!-- Every minute, without an end: this device always has power. -->
+    <integer name="config_wifiSwPnoFastTimerMs">60000</integer>
+    <integer name="config_wifiSwPnoFastTimerIterations">1000000</integer>
+</resources>

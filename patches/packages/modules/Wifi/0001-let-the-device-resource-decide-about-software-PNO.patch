@@ -1,0 +1,22 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: druby-luke <11366524+druby-luke@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 14:45:00 +0100
+Subject: [PATCH] Wifi: let the device resource decide about software PNO
+
+Searching for known networks in software needs config_wifiSwPnoEnabled
+and a server flag that is off by default. No server sets that flag here,
+so the resource alone had no effect. The resource stays off by default.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+
+--- a/service/java/com/android/server/wifi/DeviceConfigFacade.java
++++ b/service/java/com/android/server/wifi/DeviceConfigFacade.java
+@@ -405,7 +405,7 @@
+         mAdjustPollRssiIntervalEnabled =
+                 DeviceConfig.getBoolean(NAMESPACE, "adjust_poll_rssi_interval_enabled", false);
+         mSoftwarePnoEnabled = DeviceConfig.getBoolean(NAMESPACE,
+-                "software_pno_enabled", false);
++                "software_pno_enabled", true);
+         mIncludePasspointSsidsInPnoScans = DeviceConfig.getBoolean(NAMESPACE,
+                 "include_passpoint_ssids_in_pno_scans", true);
+         mHandleRssiOrganicKernelFailuresEnabled = DeviceConfig.getBoolean(NAMESPACE,

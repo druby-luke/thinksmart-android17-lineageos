@@ -14,6 +14,7 @@ import android.content.pm.PackageManager;
 import android.location.LocationManager;
 import android.os.PowerExemptionManager;
 import android.os.UserHandle;
+import android.provider.DeviceConfig;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -24,7 +25,7 @@ import java.util.List;
 /**
  * Gives the official Kiosk Satellite app everything it asks for, after the user has agreed.
  * Android itself keeps this over updates of the app and restarts, so nothing runs afterwards and
- * what the user takes away later stays away.
+ * what the user takes away later stays away. The exception is Wi-Fi, see checkWifi.
  */
 final class KioskPermissions {
     private static final String TAG = "TsvSettings";
@@ -58,6 +59,10 @@ final class KioskPermissions {
         void run() throws Exception;
     }
 
+    private static final String WIFI = "wifi";
+    private static final String WIFI_LOCK_IGNORED = "high_perf_lock_deprecated";
+    private static final String WIFI_MARKER = "tsv_kiosk_wifi_lock_allowed";
+
     private static volatile boolean sGranting;
 
     private KioskPermissions() {}
@@ -80,6 +85,35 @@ final class KioskPermissions {
         }
         return context.getPackageManager().hasSigningCertificate(PACKAGE, digest,
                 PackageManager.CERT_INPUT_SHA256);
+    }
+
+    /**
+     * The one setting that counts for the whole device: put it back if Android lost it, and undo it
+     * once the app is gone. Does nothing until somebody allowed it here.
+     */
+    static void checkWifi(Context context) {
+        ContentResolver cr = context.getContentResolver();
+        if (!UserHandle.of(UserHandle.myUserId()).isSystem()
+                || Settings.Global.getInt(cr, WIFI_MARKER, 0) != 1) {
+            return;
+        }
+        // The app of any user counts, because the setting does too.
+        boolean present;
+        try {
+            context.getPackageManager().getPackageInfo(PACKAGE, PackageManager.MATCH_ANY_USER);
+            present = true;
+        } catch (PackageManager.NameNotFoundException e) {
+            present = false;
+        }
+        if (present) {
+            DeviceConfig.setProperty(WIFI, WIFI_LOCK_IGNORED, "false", false);
+        } else {
+            DeviceConfig.deleteProperty(WIFI, WIFI_LOCK_IGNORED);
+            // Otherwise again at the next start.
+            if (DeviceConfig.getString(WIFI, WIFI_LOCK_IGNORED, null) == null) {
+                Settings.Global.putInt(cr, WIFI_MARKER, 0);
+            }
+        }
     }
 
     /** Also true for a page that did not start it. */
@@ -135,6 +169,16 @@ final class KioskPermissions {
 
         attempt(failed, "battery", () -> context.getSystemService(PowerExemptionManager.class)
                 .addToPermanentAllowList(PACKAGE));
+
+        // The app holds a Wi-Fi lock while the screen is off. Android 14 and later ignore that lock
+        // then, unless this is false: the radio sleeps and answers come 0.2 seconds later. It counts
+        // for a lock taken from now on, so an app that runs already needs a restart of the device.
+        attempt(failed, "Wi-Fi", () -> {
+            if (!DeviceConfig.setProperty(WIFI, WIFI_LOCK_IGNORED, "false", false)) {
+                throw new IllegalStateException("not written");
+            }
+            Settings.Global.putInt(context.getContentResolver(), WIFI_MARKER, 1);
+        });
 
         // Last: both start the app, which looks at its other permissions at that moment.
         attempt(failed, "notifications", () -> context.getSystemService(NotificationManager.class)

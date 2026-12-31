@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: druby-luke <11366524+druby-luke@users.noreply.github.com>
+Date: Thu, 31 Dec 2026 15:00:00 +0100
+Subject: [PATCH] Wifi: set a held lock again after Wi-Fi was off
+
+Turning Wi-Fi off ends the client mode before the lock mode is reset. The
+reset fails and the old mode stays noted. After the next connection the
+mode looks unchanged, so nothing is set on the new client mode: power
+save stays on although an app holds a high performance lock.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+
+--- a/service/java/com/android/server/wifi/WifiLockManager.java
++++ b/service/java/com/android/server/wifi/WifiLockManager.java
+@@ -913,7 +913,16 @@
+ 
+         // Otherwise, we need to change current mode, first reset it to normal
+         if (!resetCurrentMode(primaryManager)) {
+-            return false;
++            if (isWifiConnectionActive()) return false;
++            // The client mode is gone, and the next one starts with power save on. Keeping the old
++            // mode would make the next connection look as if the mode were set on it already.
++            mCurrentOpMode = WifiManager.WIFI_MODE_NO_LOCKS_HELD;
++            mHighPerfBlamedWorkSource.clear();
++            mLowLatencyBlamedWorkSource.clear();
++            if (mIsLowLatencyActivated) {
++                mIsLowLatencyActivated = false;
++                notifyLowLatencyActivated();
++            }
+         }
+ 
+         // Now switch to the new opMode
