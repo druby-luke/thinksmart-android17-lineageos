@@ -19,6 +19,14 @@
     "fixedMicCapture": true,
     "micBaseGainDb": 12
   },
+  "pinned": {
+    "audio.mic_capture_mode": "mic",
+    "audio.mic_capture_format": "auto"
+  },
+  "hidden": [
+    "audio.mic_capture_mode",
+    "audio.mic_capture_format"
+  ],
   "ota": {
     "enabled": true,
     "package": "org.lineageos.tsvsettings",

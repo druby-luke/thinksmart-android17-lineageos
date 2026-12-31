@@ -7,6 +7,9 @@ What changes for you as a user, newest first. Every quarter gets a new animal; t
 ### New
 - **Kiosk Satellite shows who makes this Android version and where the guide is.** In the app, **About > System** now has the rows **Author** and **Documentation**. Tap one to open the page.
 
+### Better
+- **Two microphone settings that did nothing are gone from Kiosk Satellite.** **Capture mode** and **Capture format** have no effect on the microphone of this device, so the app no longer shows them. If you had changed them, they go back to the right values by themselves. **Echo cancellation** stays yours to switch.
+
 ## Agile Alpaca 4
 
 ### Fixed
