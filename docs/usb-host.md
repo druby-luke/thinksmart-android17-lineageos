@@ -1,4 +1,4 @@
-# USB host mode
+# USB host mode on the Lenovo ThinkSmart View (CD-18781Y)
 
 `persist.sys.tsv.usb_host` switches the USB-C port under the rubber foot from device to host, for
 keyboards, mice and common Ethernet adapters. It is off by default, survives a restart and is

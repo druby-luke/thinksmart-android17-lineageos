@@ -1,4 +1,4 @@
-# Flashing the ThinkSmart View
+# Install LineageOS 24 on the Lenovo ThinkSmart View (CD-18781Y)
 
 For **Lenovo ThinkSmart View CD-18781Y with its stock partition layout** only.
 Use EDL for all partition writes. lk2nd fastboot can identify the device or boot
