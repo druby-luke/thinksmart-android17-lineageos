@@ -2,6 +2,11 @@
 
 What changes for you as a user, newest first. Every quarter gets a new animal; the number starts at 1 and goes up with each release in that quarter.
 
+## Next release
+
+### Fixed
+- **Settings > System** had two rows about updates, and the one of Android did nothing useful. There is one row now, **System updates**: it shows the installed version and opens our page.
+
 ## Agile Alpaca 5
 
 ### Fixed

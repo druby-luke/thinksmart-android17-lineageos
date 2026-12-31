@@ -8,6 +8,9 @@ import android.content.BroadcastReceiver;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.Intent;
+import android.os.Build;
+import android.os.PersistableBundle;
+import android.os.SystemUpdateManager;
 import android.provider.Settings;
 import android.util.Log;
 
@@ -37,6 +40,7 @@ public class BootReceiver extends BroadcastReceiver {
         KioskInstaller.cleanUp(context);
         KioskPermissions.checkWifi(context);
         KioskSwitches.undoWithoutApp(context);
+        showVersion(context);
         ContentResolver cr = context.getContentResolver();
         if (Settings.Global.getInt(cr, MARKER, 0) == 1) return;
         Settings.Global.putFloat(cr, Settings.Global.WINDOW_ANIMATION_SCALE, 0f);
@@ -44,5 +48,14 @@ public class BootReceiver extends BroadcastReceiver {
         Settings.Global.putFloat(cr, Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
         Settings.Global.putInt(cr, MARKER, 1);
         Log.i(TAG, "Remove animations turned on (first boot default)");
+    }
+
+    /** The summary of the "System updates" row in Settings: "Updated to Android 17, Agile Alpaca 5". */
+    private static void showVersion(Context context) {
+        PersistableBundle info = new PersistableBundle();
+        info.putInt(SystemUpdateManager.KEY_STATUS, SystemUpdateManager.STATUS_IDLE);
+        info.putString(SystemUpdateManager.KEY_TITLE, Build.VERSION.RELEASE_OR_PREVIEW_DISPLAY + ", "
+                + UpdateActivity.name(Build.VERSION.INCREMENTAL));
+        context.getSystemService(SystemUpdateManager.class).updateSystemUpdateInfo(info);
     }
 }

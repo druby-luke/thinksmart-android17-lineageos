@@ -149,9 +149,9 @@ edl w boot boot.img
 
 ### On the device, without a computer
 
-Devices that already have these images can install a signed update package in **Settings > System > System update**: look
-for a new release there, or put the zip on the device and choose it. (In Agile Alpaca 1 the page is called **Update from
-a file** and only takes a zip.) The device checks the package, restarts into recovery, checks the
+Devices that already have these images can install a signed update package in **Settings > System > System updates**: look
+for a new release there, or put the zip on the device and choose it. (Agile Alpaca 2 to 5 have two
+rows: choose **System update**. In Agile Alpaca 1 the page is called **Update from a file** and only takes a zip.) The device checks the package, restarts into recovery, checks the
 firmware and only then writes. Do not unplug the power until Android is back. An update leaves the
 recovery as it is.
 
