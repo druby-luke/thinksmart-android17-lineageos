@@ -38,6 +38,9 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
     }
 
     public static class KioskFragment extends KeptPage {
+        /** What the page still wants to know from the user. */
+        private enum Question { NONE, OWNER, PERMISSIONS }
+
         private Preference mApp;
         private Preference mInstall;
         private Preference mGrant;
@@ -45,6 +48,9 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         private TwoStatePreference mNoLock;
         private TwoStatePreference mStayOn;
         private boolean mFollowing;
+        private Question mQuestion = Question.NONE;
+        private boolean mOwnerToo;
+        private AlertDialog mDialog;
         private final Handler mHandler = new Handler(Looper.getMainLooper());
         private final Runnable mFollowOwner = this::followOwner;
 
@@ -78,7 +84,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
                     Settings.Global.STAY_ON_WHILE_PLUGGED_IN, (Boolean) value ? ANY_POWER : 0));
             mGrant = findPreference("kiosk_grant");
             mGrant.setOnPreferenceClickListener(p -> {
-                ask(false);
+                ask(Question.PERMISSIONS, false);
                 return true;
             });
         }
@@ -89,6 +95,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             KioskInstaller.cleanUp(requireContext());
             followOwner();
             if (!mBusy && (mFollowing || KioskInstaller.running())) follow();
+            showQuestion();
         }
 
         /** An install that another copy of this page started. */
@@ -152,7 +159,10 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         }
 
         private void makeOwner() {
-            if (busy()) return;
+            if (busy()) {
+                followOwner();
+                return;
+            }
             KioskOwner.start(requireContext().getApplicationContext());
             followOwner();
         }
@@ -227,41 +237,71 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
         }
 
         /**
-         * The app has not run yet, so this is the moment to choose the owner: it then starts for
-         * the first time as the owner. Both questions come before anything is done.
+         * The app has not run yet, so this is the moment to choose the owner. Both questions come
+         * before anything is done.
          */
         private void askAfterInstall() {
-            if (KioskOwner.obstacle(requireContext()) != 0) {
-                ask(false);
-                return;
-            }
-            new AlertDialog.Builder(requireContext())
-                    .setTitle(R.string.kiosk_owner_ask_title)
-                    .setMessage(getString(R.string.kiosk_owner_ask_first) + "\n\n"
-                            + getString(R.string.kiosk_owner_ask_text))
-                    .setNegativeButton(R.string.kiosk_owner_no, (d, w) -> ask(false))
-                    .setPositiveButton(R.string.kiosk_owner_confirm, (d, w) -> ask(true))
-                    .setOnCancelListener(d -> ask(false))
-                    .show();
+            ask(KioskOwner.obstacle(requireContext()) != 0 ? Question.PERMISSIONS : Question.OWNER,
+                    false);
         }
 
-        /** With owner the user has already said yes to that; it does not depend on this answer. */
-        private void ask(boolean owner) {
-            new AlertDialog.Builder(requireContext())
-                    .setTitle(R.string.kiosk_grant_ask_title)
-                    .setMessage(R.string.kiosk_grant_ask_text)
-                    .setNegativeButton(android.R.string.cancel, (d, w) -> {
-                        if (owner) makeOwner();
-                    })
-                    .setPositiveButton(R.string.kiosk_grant_allow, (d, w) -> grant(owner))
-                    .setOnCancelListener(d -> {
-                        if (owner) makeOwner();
-                    })
-                    .show();
+        /** With owner the user has just said yes to that. */
+        private void ask(Question question, boolean owner) {
+            mQuestion = question;
+            mOwnerToo = owner;
+            showQuestion();
+        }
+
+        /** The question stays open until its answer, also when the page is made again. */
+        private void showQuestion() {
+            if (mQuestion == Question.NONE || mDialog != null || !isResumed()) return;
+            AlertDialog.Builder builder = new AlertDialog.Builder(requireContext());
+            if (mQuestion == Question.OWNER) {
+                builder.setTitle(R.string.kiosk_owner_ask_title)
+                        .setMessage(getString(R.string.kiosk_owner_ask_first) + "\n\n"
+                                + getString(R.string.kiosk_owner_ask_text))
+                        .setNegativeButton(R.string.kiosk_owner_no, (d, w) -> ownerAnswer(false))
+                        .setPositiveButton(R.string.kiosk_owner_confirm, (d, w) -> ownerAnswer(true))
+                        .setOnCancelListener(d -> ownerAnswer(false));
+            } else {
+                // Who backs out here gets nothing, also not the owner: that cannot be undone.
+                builder.setTitle(R.string.kiosk_grant_ask_title)
+                        .setMessage(R.string.kiosk_grant_ask_text)
+                        .setNegativeButton(android.R.string.cancel, (d, w) -> answered())
+                        .setPositiveButton(R.string.kiosk_grant_allow, (d, w) -> {
+                            boolean owner = mOwnerToo;
+                            answered();
+                            grant(owner);
+                        })
+                        .setOnCancelListener(d -> answered());
+            }
+            mDialog = builder.show();
+        }
+
+        private void ownerAnswer(boolean yes) {
+            answered();
+            ask(Question.PERMISSIONS, yes);
+        }
+
+        private void answered() {
+            mQuestion = Question.NONE;
+            mOwnerToo = false;
+            mDialog = null;
+        }
+
+        @Override
+        public void onDestroyView() {
+            // It belongs to the activity that goes away; the next one shows it again. No answer.
+            if (mDialog != null) mDialog.dismiss();
+            mDialog = null;
+            super.onDestroyView();
         }
 
         private void grant(boolean owner) {
-            if (busy()) return;
+            if (busy()) {
+                followOwner();
+                return;
+            }
             busy(true);
             mGrant.setSummary(R.string.kiosk_grant_busy);
             Context app = requireContext().getApplicationContext();
@@ -271,9 +311,9 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
                     busy(false);
                     mGrant.setSummary(failed.isEmpty() ? getString(R.string.kiosk_grant_done)
                             : getString(R.string.kiosk_grant_failed, String.join(", ", failed)));
-                    if (owner) followOwner();
                 });
             }, "kiosk-grant").start();
+            // Only this loop takes the result of the owner, after the permissions are done.
             if (owner) mHandler.postDelayed(mFollowOwner, 500);
         }
     }

@@ -189,7 +189,7 @@ final class KioskPermissions {
         attempt(failed, "buttons", () -> KioskSwitches.leaveScreenOn(context));
 
         // From here on every step starts the app, which looks at its permissions and at the owner at
-        // that moment. The owner comes first, so that also the very first start has everything.
+        // that moment. The owner comes first: becoming that starts the app too.
         if (owner) KioskOwner.run(context);
         attempt(failed, "notifications", () -> context.getSystemService(NotificationManager.class)
                 .setNotificationListenerAccessGranted(

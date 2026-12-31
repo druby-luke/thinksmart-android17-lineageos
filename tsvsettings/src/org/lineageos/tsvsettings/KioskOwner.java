@@ -10,6 +10,7 @@ import android.content.Context;
 import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserManager;
+import android.util.Log;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -18,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * this only from the shell user, so init runs the command (init.tsvsettings.rc).
  */
 final class KioskOwner {
+    private static final String TAG = "TsvSettings";
     private static final String PROP = "sys.tsv.kiosk_owner";
     private static final long WAIT_MS = 60_000;
 
@@ -62,6 +64,10 @@ final class KioskOwner {
         sResult = 0;
         try {
             sResult = attempt(context);
+        } catch (RuntimeException e) {
+            // Whoever waits for this still has other things to do.
+            Log.e(TAG, "device owner", e);
+            sResult = R.string.kiosk_owner_failed;
         } finally {
             RUNNING.set(false);
         }
