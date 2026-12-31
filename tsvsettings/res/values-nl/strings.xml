@@ -75,7 +75,7 @@
     <string name="kiosk_grant_title">Alles toestaan wat nodig is</string>
     <string name="kiosk_grant_summary">In plaats van voor elke toestemming een vraag op het scherm</string>
     <string name="kiosk_grant_ask_title">Kiosk Satellite deze toestemmingen geven?</string>
-    <string name="kiosk_grant_ask_text">Microfoon, camera, locatie (ook op de achtergrond), bluetooth, meldingen, foto\'s en video\'s, en alle bestanden.\n\nDe app mag ook over andere apps heen verschijnen, instellingen wijzigen, zien welke apps je gebruikt, apps installeren, meldingen lezen, het scherm zien en bedienen, en op de achtergrond blijven werken. Locatie wordt aangezet, en wifi kan wakker blijven als het scherm uit is.\n\nDe app kan opnieuw starten.</string>
+    <string name="kiosk_grant_ask_text">Microfoon, camera, locatie (ook op de achtergrond), bluetooth, meldingen, foto\'s en video\'s, en alle bestanden.\n\nDe app mag ook over andere apps heen verschijnen, instellingen wijzigen, zien welke apps je gebruikt, apps installeren, meldingen lezen, het scherm zien en bedienen, en op de achtergrond blijven werken. Locatie wordt aangezet, en wifi kan wakker blijven als het scherm uit is. De microfoonknop en het cameraschuifje zetten het scherm niet meer aan of uit, tenzij je daar zelf iets voor hebt gekozen.\n\nDe app kan opnieuw starten.</string>
     <string name="kiosk_grant_allow">Toestaan</string>
     <string name="kiosk_grant_busy">Een moment…</string>
     <string name="kiosk_grant_done">Klaar. Alles is toegestaan. Draaide de app al? Start het apparaat dan een keer opnieuw op.</string>
@@ -84,6 +84,8 @@
     <string name="kiosk_owner_summary">Niet verplicht, voor een apparaat dat alleen een kiosk is</string>
     <string name="kiosk_owner_ask_title">Kiosk Satellite dit apparaat laten beheren?</string>
     <string name="kiosk_owner_ask_text">De app kan dan het scherm op zichzelf vastzetten en zonder vragen bijwerken. Je kunt hem niet meer verwijderen en de back-up van Android stopt.\n\nJe kunt dit alleen ongedaan maken door het hele apparaat te wissen: alle apps, instellingen en bestanden zijn dan weg.</string>
+    <string name="kiosk_owner_ask_first">Dit is niet verplicht en bedoeld voor een apparaat dat alleen een kiosk is. Je kunt het ook later op deze pagina kiezen.</string>
+    <string name="kiosk_owner_no">Nee</string>
     <string name="kiosk_owner_confirm">Laten beheren</string>
     <string name="kiosk_owner_done">Kiosk Satellite beheert dit apparaat</string>
     <string name="kiosk_owner_other">Een andere app beheert dit apparaat al.</string>

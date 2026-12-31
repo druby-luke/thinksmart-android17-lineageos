@@ -97,15 +97,7 @@ final class KioskPermissions {
                 || Settings.Global.getInt(cr, WIFI_MARKER, 0) != 1) {
             return;
         }
-        // The app of any user counts, because the setting does too.
-        boolean present;
-        try {
-            context.getPackageManager().getPackageInfo(PACKAGE, PackageManager.MATCH_ANY_USER);
-            present = true;
-        } catch (PackageManager.NameNotFoundException e) {
-            present = false;
-        }
-        if (present) {
+        if (presentForAnyUser(context)) {
             DeviceConfig.setProperty(WIFI, WIFI_LOCK_IGNORED, "false", false);
         } else {
             DeviceConfig.deleteProperty(WIFI, WIFI_LOCK_IGNORED);
@@ -116,22 +108,36 @@ final class KioskPermissions {
         }
     }
 
+    /** The app of any user counts for a setting that is the same for the whole device. */
+    static boolean presentForAnyUser(Context context) {
+        try {
+            context.getPackageManager().getPackageInfo(PACKAGE, PackageManager.MATCH_ANY_USER);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     /** Also true for a page that did not start it. */
     static boolean granting() {
         return sGranting;
     }
 
-    /** Grants everything. Returns what failed; empty means all is well. */
-    static List<String> grant(Context context) {
+    /**
+     * Grants everything. Returns what failed; empty means all is well. With owner the app also
+     * becomes the device owner, at the moment that fits; {@link KioskOwner#takeResult} tells how
+     * that went.
+     */
+    static List<String> grant(Context context, boolean owner) {
         sGranting = true;
         try {
-            return grantAll(context);
+            return grantAll(context, owner);
         } finally {
             sGranting = false;
         }
     }
 
-    private static List<String> grantAll(Context context) {
+    private static List<String> grantAll(Context context, boolean owner) {
         List<String> failed = new ArrayList<>();
         PackageInfo info = installed(context);
         if (info == null || !isOfficial(context)) {
@@ -180,7 +186,11 @@ final class KioskPermissions {
             Settings.Global.putInt(context.getContentResolver(), WIFI_MARKER, 1);
         });
 
-        // Last: both start the app, which looks at its other permissions at that moment.
+        attempt(failed, "buttons", () -> KioskSwitches.leaveScreenOn(context));
+
+        // From here on every step starts the app, which looks at its permissions and at the owner at
+        // that moment. The owner comes first: becoming that starts the app too.
+        if (owner) KioskOwner.run(context);
         attempt(failed, "notifications", () -> context.getSystemService(NotificationManager.class)
                 .setNotificationListenerAccessGranted(
                         service(pm, ".MediaSessionListener"), true));

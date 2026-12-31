@@ -10,6 +10,7 @@ import android.content.Context;
 import android.os.SystemClock;
 import android.os.SystemProperties;
 import android.os.UserManager;
+import android.util.Log;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -18,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * this only from the shell user, so init runs the command (init.tsvsettings.rc).
  */
 final class KioskOwner {
+    private static final String TAG = "TsvSettings";
     private static final String PROP = "sys.tsv.kiosk_owner";
     private static final long WAIT_MS = 60_000;
 
@@ -48,15 +50,27 @@ final class KioskOwner {
 
     /** Asks Android, in the background and once at a time. The answer comes in {@link #takeResult}. */
     static void start(Context context) {
-        if (!RUNNING.compareAndSet(false, true)) return;
+        if (RUNNING.compareAndSet(false, true)) {
+            new Thread(() -> finish(context), "kiosk-owner").start();
+        }
+    }
+
+    /** The same, but waits for the end of it: not for the main thread. */
+    static void run(Context context) {
+        if (RUNNING.compareAndSet(false, true)) finish(context);
+    }
+
+    private static void finish(Context context) {
         sResult = 0;
-        new Thread(() -> {
-            try {
-                sResult = attempt(context);
-            } finally {
-                RUNNING.set(false);
-            }
-        }, "kiosk-owner").start();
+        try {
+            sResult = attempt(context);
+        } catch (RuntimeException e) {
+            // Whoever waits for this still has other things to do.
+            Log.e(TAG, "device owner", e);
+            sResult = R.string.kiosk_owner_failed;
+        } finally {
+            RUNNING.set(false);
+        }
     }
 
     /** Also true for a page that did not start it. */

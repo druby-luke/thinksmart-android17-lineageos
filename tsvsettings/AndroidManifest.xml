@@ -25,6 +25,11 @@
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
+            <!-- Only when this app is removed: see KioskSwitches. -->
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_FULLY_REMOVED" />
+                <data android:scheme="package" android:ssp="me.jxl.kiosk_satellite" />
+            </intent-filter>
         </receiver>
 
         <activity
