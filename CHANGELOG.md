@@ -2,7 +2,7 @@
 
 What changes for you as a user, newest first. Every quarter gets a new animal; the number starts at 1 and goes up with each release in that quarter.
 
-## Brave Beaver 1
+## Agile Alpaca 4
 
 ### Fixed
 - **Wi-Fi comes back by itself while the screen is off.** After a restart of the router or a short loss of the network, the device stayed offline until somebody turned the screen on. It now looks for the network about once a minute.
