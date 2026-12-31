@@ -6,6 +6,7 @@ package org.lineageos.tsvsettings;
 
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.pm.PackageInfo;
 import android.os.BatteryManager;
 import android.os.Bundle;
@@ -173,7 +174,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             if (!isResumed()) return;
             // Read before the page is drawn: what ends meanwhile gets one more look.
             boolean owning = KioskOwner.running();
-            boolean again = owning || KioskPermissions.granting();
+            boolean again = owning || mBusy || KioskPermissions.granting();
             refresh();
             if (owning) {
                 mOwner.setSummary(R.string.kiosk_grant_busy);
@@ -260,33 +261,34 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
                 builder.setTitle(R.string.kiosk_owner_ask_title)
                         .setMessage(getString(R.string.kiosk_owner_ask_first) + "\n\n"
                                 + getString(R.string.kiosk_owner_ask_text))
-                        .setNegativeButton(R.string.kiosk_owner_no, (d, w) -> ownerAnswer(false))
-                        .setPositiveButton(R.string.kiosk_owner_confirm, (d, w) -> ownerAnswer(true))
-                        .setOnCancelListener(d -> ownerAnswer(false));
+                        .setNegativeButton(R.string.kiosk_owner_no, (d, w) -> ownerAnswer(d, false))
+                        .setPositiveButton(R.string.kiosk_owner_confirm, (d, w) -> ownerAnswer(d, true))
+                        .setOnCancelListener(d -> ownerAnswer(d, false));
             } else {
                 // Who backs out here gets nothing, also not the owner: that cannot be undone.
                 builder.setTitle(R.string.kiosk_grant_ask_title)
                         .setMessage(R.string.kiosk_grant_ask_text)
-                        .setNegativeButton(android.R.string.cancel, (d, w) -> answered())
+                        .setNegativeButton(android.R.string.cancel, (d, w) -> answered(d))
                         .setPositiveButton(R.string.kiosk_grant_allow, (d, w) -> {
                             boolean owner = mOwnerToo;
-                            answered();
-                            grant(owner);
+                            if (answered(d)) grant(owner);
                         })
-                        .setOnCancelListener(d -> answered());
+                        .setOnCancelListener(d -> answered(d));
             }
             mDialog = builder.show();
         }
 
-        private void ownerAnswer(boolean yes) {
-            answered();
-            ask(Question.PERMISSIONS, yes);
+        private void ownerAnswer(DialogInterface dialog, boolean yes) {
+            if (answered(dialog)) ask(Question.PERMISSIONS, yes);
         }
 
-        private void answered() {
+        /** False for a dialog that is gone already: its answer can come after the page was made again. */
+        private boolean answered(DialogInterface dialog) {
+            if (dialog != mDialog) return false;
             mQuestion = Question.NONE;
             mOwnerToo = false;
             mDialog = null;
+            return true;
         }
 
         @Override
