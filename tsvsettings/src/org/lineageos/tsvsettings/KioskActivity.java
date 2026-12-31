@@ -271,7 +271,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
                     busy(false);
                     mGrant.setSummary(failed.isEmpty() ? getString(R.string.kiosk_grant_done)
                             : getString(R.string.kiosk_grant_failed, String.join(", ", failed)));
-                    followOwner();
+                    if (owner) followOwner();
                 });
             }, "kiosk-grant").start();
             if (owner) mHandler.postDelayed(mFollowOwner, 500);
