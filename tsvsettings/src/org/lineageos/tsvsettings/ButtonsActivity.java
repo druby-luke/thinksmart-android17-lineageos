@@ -37,13 +37,30 @@ public class ButtonsActivity extends CollapsingToolbarBaseActivity {
             bind("slider_action", PROP_SLIDER);
         }
 
+        @Override
+        public void onResume() {
+            super.onResume();
+            // Kiosk Satellite can have been set up or removed meanwhile.
+            show("mute_action", PROP_MUTE);
+            show("slider_action", PROP_SLIDER);
+            findPreference("kiosk_note").setVisible(KioskSwitches.changed(requireContext()) != 0);
+        }
+
+        private void show(String key, String prop) {
+            ListPreference pref = findPreference(key);
+            // Empty after it was put back: the default action.
+            pref.setValue(SystemProperties.get(prop, "power"));
+        }
+
         private void bind(String key, String prop) {
             ListPreference pref = findPreference(key);
             if (pref == null) return;
-            pref.setValue(SystemProperties.get(prop, "power"));
             pref.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());
             pref.setOnPreferenceChangeListener((p, value) -> {
                 SystemProperties.set(prop, (String) value);
+                KioskSwitches.chosen(requireContext(), prop);
+                findPreference("kiosk_note")
+                        .setVisible(KioskSwitches.changed(requireContext()) != 0);
                 return true;
             });
         }

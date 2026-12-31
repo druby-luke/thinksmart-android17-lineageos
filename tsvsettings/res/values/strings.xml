@@ -7,6 +7,7 @@
     <string name="slider_title">Camera privacy slider</string>
     <string name="note_title">Note</string>
     <string name="note_summary">The mic-mute button always mutes the microphones in hardware as well, whatever you choose here.</string>
+    <string name="buttons_kiosk_summary">Set to \"Do nothing\" for Kiosk Satellite, which takes care of the screen itself. You can choose something else here; that then stays. Without the app this goes back to how it was.</string>
     <string name="perf_title">Performance</string>
     <string name="perf_summary">CPU kept at its top clock for a snappier interface</string>
     <string name="perf_switch_title">Performance mode</string>
@@ -95,7 +96,7 @@
     <string name="kiosk_grant_title">Allow everything it needs</string>
     <string name="kiosk_grant_summary">Instead of answering a question on the screen for each permission</string>
     <string name="kiosk_grant_ask_title">Give Kiosk Satellite these permissions?</string>
-    <string name="kiosk_grant_ask_text">Microphone, camera, location (also in the background), Bluetooth, notifications, pictures and video, and all files.\n\nIt may also show itself over other apps, change settings, see which apps you use, install apps, read notifications, see and control the screen, and keep running in the background. Location is turned on, and Wi-Fi can stay awake while the screen is off.\n\nThe app may restart.</string>
+    <string name="kiosk_grant_ask_text">Microphone, camera, location (also in the background), Bluetooth, notifications, pictures and video, and all files.\n\nIt may also show itself over other apps, change settings, see which apps you use, install apps, read notifications, see and control the screen, and keep running in the background. Location is turned on, and Wi-Fi can stay awake while the screen is off. The mic-mute button and the camera slider no longer turn the screen on or off, unless you chose an action for them yourself.\n\nThe app may restart.</string>
     <string name="kiosk_grant_allow">Allow</string>
     <string name="kiosk_grant_busy">One moment…</string>
     <string name="kiosk_grant_done">Done. Everything is allowed. Was the app already running? Then restart the device once.</string>

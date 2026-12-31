@@ -2,6 +2,11 @@
 
 What changes for you as a user, newest first. Every quarter gets a new animal; the number starts at 1 and goes up with each release in that quarter.
 
+## Next release
+
+### Better
+- **The dashboard stays on when you use the microphone button or the camera slider.** With Kiosk Satellite they no longer turn the screen on or off, because the app takes care of the screen itself. This is set with **Allow everything it needs** in **Settings > System > Kiosk Satellite**. Do you use the app already? Tap that once more. An action that you chose yourself in **Settings > System > ThinkSmart buttons** stays, and without the app nothing changes.
+
 ## Agile Alpaca 4
 
 ### Fixed

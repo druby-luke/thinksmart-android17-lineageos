@@ -15,6 +15,11 @@
         android:defaultValue="power"
         android:persistent="false" />
     <Preference
+        android:key="kiosk_note"
+        android:title="@string/kiosk_title"
+        android:summary="@string/buttons_kiosk_summary"
+        android:selectable="false" />
+    <Preference
         android:key="note"
         android:title="@string/note_title"
         android:summary="@string/note_summary"

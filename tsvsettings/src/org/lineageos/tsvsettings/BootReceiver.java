@@ -23,6 +23,10 @@ public class BootReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
+        if (Intent.ACTION_PACKAGE_FULLY_REMOVED.equals(intent.getAction())) {
+            KioskSwitches.undoWithoutApp(context);
+            return;
+        }
         if (!Intent.ACTION_BOOT_COMPLETED.equals(intent.getAction())) return;
         // Not when somebody was so quick that an update runs already.
         if (!UpdateActivity.installing()) {
@@ -32,6 +36,7 @@ public class BootReceiver extends BroadcastReceiver {
         }
         KioskInstaller.cleanUp(context);
         KioskPermissions.checkWifi(context);
+        KioskSwitches.undoWithoutApp(context);
         ContentResolver cr = context.getContentResolver();
         if (Settings.Global.getInt(cr, MARKER, 0) == 1) return;
         Settings.Global.putFloat(cr, Settings.Global.WINDOW_ANIMATION_SCALE, 0f);

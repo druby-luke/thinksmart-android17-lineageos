@@ -97,15 +97,7 @@ final class KioskPermissions {
                 || Settings.Global.getInt(cr, WIFI_MARKER, 0) != 1) {
             return;
         }
-        // The app of any user counts, because the setting does too.
-        boolean present;
-        try {
-            context.getPackageManager().getPackageInfo(PACKAGE, PackageManager.MATCH_ANY_USER);
-            present = true;
-        } catch (PackageManager.NameNotFoundException e) {
-            present = false;
-        }
-        if (present) {
+        if (presentForAnyUser(context)) {
             DeviceConfig.setProperty(WIFI, WIFI_LOCK_IGNORED, "false", false);
         } else {
             DeviceConfig.deleteProperty(WIFI, WIFI_LOCK_IGNORED);
@@ -113,6 +105,16 @@ final class KioskPermissions {
             if (DeviceConfig.getString(WIFI, WIFI_LOCK_IGNORED, null) == null) {
                 Settings.Global.putInt(cr, WIFI_MARKER, 0);
             }
+        }
+    }
+
+    /** The app of any user counts for a setting that is the same for the whole device. */
+    static boolean presentForAnyUser(Context context) {
+        try {
+            context.getPackageManager().getPackageInfo(PACKAGE, PackageManager.MATCH_ANY_USER);
+            return true;
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
         }
     }
 
@@ -179,6 +181,8 @@ final class KioskPermissions {
             }
             Settings.Global.putInt(context.getContentResolver(), WIFI_MARKER, 1);
         });
+
+        attempt(failed, "buttons", () -> KioskSwitches.leaveScreenOn(context));
 
         // Last: both start the app, which looks at its other permissions at that moment.
         attempt(failed, "notifications", () -> context.getSystemService(NotificationManager.class)
