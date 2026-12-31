@@ -7,6 +7,7 @@
     <string name="slider_title">Camera privacy slider</string>
     <string name="note_title">Note</string>
     <string name="note_summary">The mic-mute button always mutes the microphones in hardware as well, whatever you choose here.</string>
+    <string name="buttons_kiosk_summary">%1$s: set to \"Do nothing\" for Kiosk Satellite, which takes care of the screen itself. You can choose something else here; that then stays. Without the app this goes back to how it was.</string>
     <string name="perf_title">Performance</string>
     <string name="perf_summary">CPU kept at its top clock for a snappier interface</string>
     <string name="perf_switch_title">Performance mode</string>
@@ -95,7 +96,7 @@
     <string name="kiosk_grant_title">Allow everything it needs</string>
     <string name="kiosk_grant_summary">Instead of answering a question on the screen for each permission</string>
     <string name="kiosk_grant_ask_title">Give Kiosk Satellite these permissions?</string>
-    <string name="kiosk_grant_ask_text">Microphone, camera, location (also in the background), Bluetooth, notifications, pictures and video, and all files.\n\nIt may also show itself over other apps, change settings, see which apps you use, install apps, read notifications, see and control the screen, and keep running in the background. Location is turned on, and Wi-Fi can stay awake while the screen is off.\n\nThe app may restart.</string>
+    <string name="kiosk_grant_ask_text">Microphone, camera, location (also in the background), Bluetooth, notifications, pictures and video, and all files.\n\nIt may also show itself over other apps, change settings, see which apps you use, install apps, read notifications, see and control the screen, and keep running in the background. Location is turned on, and Wi-Fi can stay awake while the screen is off. The mic-mute button and the camera slider no longer turn the screen on or off, unless you chose an action for them yourself.\n\nThe app may restart.</string>
     <string name="kiosk_grant_allow">Allow</string>
     <string name="kiosk_grant_busy">One moment…</string>
     <string name="kiosk_grant_done">Done. Everything is allowed. Was the app already running? Then restart the device once.</string>
@@ -104,6 +105,8 @@
     <string name="kiosk_owner_summary">Optional, for a device that is only a kiosk</string>
     <string name="kiosk_owner_ask_title">Let Kiosk Satellite manage this device?</string>
     <string name="kiosk_owner_ask_text">The app can then lock the screen to itself and update without asking. It can no longer be removed, and the backup of Android stops.\n\nYou can undo this only by erasing the whole device: all apps, settings and files are then gone.</string>
+    <string name="kiosk_owner_ask_first">This is optional, for a device that is only a kiosk. You can also choose it later on this page.</string>
+    <string name="kiosk_owner_no">No</string>
     <string name="kiosk_owner_confirm">Let it manage</string>
     <string name="kiosk_owner_done">Kiosk Satellite manages this device</string>
     <string name="kiosk_owner_other">Another app already manages this device.</string>

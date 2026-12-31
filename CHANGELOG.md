@@ -2,13 +2,18 @@
 
 What changes for you as a user, newest first. Every quarter gets a new animal; the number starts at 1 and goes up with each release in that quarter.
 
-## Next release
+## Agile Alpaca 5
+
+### Fixed
+- **Searching for a new version online works again.** The project has a new name, and because of that Agile Alpaca 2, 3 and 4 find the new version but refuse to download it. Install this one from a file once; after that the online search works.
 
 ### New
 - **Kiosk Satellite shows who makes this Android version and where the guide is.** In the app, **About > System** now has the rows **Author** and **Documentation**. Tap one to open the page.
 
 ### Better
 - **Two microphone settings that did nothing are gone from Kiosk Satellite.** **Capture mode** and **Capture format** have no effect on the microphone of this device, so the app no longer shows them. If you had changed them, they go back to the right values by themselves. **Echo cancellation** stays yours to switch.
+- **The dashboard stays on when you use the microphone button or the camera slider.** With Kiosk Satellite they no longer turn the screen on or off, because the app takes care of the screen itself. This is set with **Allow everything it needs** in **Settings > System > Kiosk Satellite**. Do you use the app already? Tap that once more. An action that you chose yourself in **Settings > System > ThinkSmart buttons** stays, and without the app nothing changes.
+- **The setup of Kiosk Satellite asks first whether the app may manage the device.** After **Install the official app** that question comes first, and then the one for the permissions. Say no and you get only the permissions, as before. Cancel the question for the permissions and nothing is done, whatever you answered to the first one. The question does not come when it is not possible, for example with an account on the device.
 
 ## Agile Alpaca 4
 
