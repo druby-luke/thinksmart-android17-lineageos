@@ -50,6 +50,7 @@ PRODUCT_PACKAGES += \
     init.thinksmart.rc \
     init.recovery.thinksmart.rc \
     ThinkSmartSettings \
+    ThinkSmartWifiOverlay \
     thinksmart_fluence_listener \
     tsv-buttons \
     thinksmart_gpu_watchdog \

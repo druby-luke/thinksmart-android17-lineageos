@@ -2,6 +2,14 @@
 
 What changes for you as a user, newest first. Every quarter gets a new animal; the number starts at 1 and goes up with each release in that quarter.
 
+## Agile Alpaca 4
+
+### Fixed
+- **Wi-Fi comes back by itself while the screen is off.** After a restart of the router or a short loss of the network, the device stayed offline until somebody turned the screen on. It now looks for the network about once a minute.
+
+### Better
+- **Kiosk Satellite answers faster over the network while the screen is off.** Android ignores the request of the app to keep Wi-Fi awake. **Allow everything it needs** in **Settings > System > Kiosk Satellite** now makes it count. Do you use the app already? Tap that once more and restart the device.
+
 ## Agile Alpaca 3
 
 ### New

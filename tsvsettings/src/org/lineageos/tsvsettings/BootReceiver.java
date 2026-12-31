@@ -31,6 +31,7 @@ public class BootReceiver extends BroadcastReceiver {
             if (UpdateActivity.failedText(context) != null) RomUpdateService.changed(context);
         }
         KioskInstaller.cleanUp(context);
+        KioskPermissions.checkWifi(context);
         ContentResolver cr = context.getContentResolver();
         if (Settings.Global.getInt(cr, MARKER, 0) == 1) return;
         Settings.Global.putFloat(cr, Settings.Global.WINDOW_ANIMATION_SCALE, 0f);
