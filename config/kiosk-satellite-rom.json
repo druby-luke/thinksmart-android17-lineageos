@@ -6,7 +6,7 @@
     "device": "Lenovo ThinkSmart View (CD-18781Y)",
     "versionProperty": "ro.kiosk_satellite.rom.version",
     "buildDateProperty": "ro.build.date",
-    "repository": "https://github.com/druby-luke/tsv-lineage",
+    "repository": "https://github.com/druby-luke/thinksmart-android17-lineageos",
     "license": "Apache-2.0"
   },
   "hardware": {

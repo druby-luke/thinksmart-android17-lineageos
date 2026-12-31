@@ -29,8 +29,8 @@ import java.util.function.IntConsumer;
  */
 final class OnlineUpdate {
     private static final String TAG = "TsvSettings";
-    private static final String RELEASE = "https://api.github.com/repos/druby-luke/tsv-lineage/releases/latest";
-    private static final String DOWNLOADS = "https://github.com/druby-luke/tsv-lineage/releases/download/";
+    private static final String RELEASE = "https://api.github.com/repos/druby-luke/thinksmart-android17-lineageos/releases/latest";
+    private static final String DOWNLOADS = "https://github.com/druby-luke/thinksmart-android17-lineageos/releases/download/";
     /** Global setting with the address of another feed, in the form of a release of GitHub: a network without internet, or a test. */
     static final String FEED = "tsv_update_feed";
     private static final int TIMEOUT_MS = 20_000;
