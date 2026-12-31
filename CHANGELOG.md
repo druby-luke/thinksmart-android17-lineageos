@@ -2,6 +2,11 @@
 
 What changes for you as a user, newest first. Every quarter gets a new animal; the number starts at 1 and goes up with each release in that quarter.
 
+## Next release
+
+### New
+- **Kiosk Satellite shows who makes this Android version and where the guide is.** In the app, **About > System** now has the rows **Author** and **Documentation**. Tap one to open the page.
+
 ## Agile Alpaca 4
 
 ### Fixed
