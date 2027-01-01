@@ -1,5 +1,9 @@
 # LineageOS 24 (Android 17) for the Lenovo ThinkSmart View (CD-18781Y)
 
+<p align="center">
+  <img src="docs/images/thinksmart-view-android.png" alt="Drawing of a ThinkSmart View with the Android robot on its screen" width="400">
+</p>
+
 <p>
   <a href="https://github.com/druby-luke/thinksmart-android17-lineageos/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/druby-luke/thinksmart-android17-lineageos?label=release"></a>
   <img alt="Android 17" src="https://img.shields.io/badge/Android-17-34a853">
