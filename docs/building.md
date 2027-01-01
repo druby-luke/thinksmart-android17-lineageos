@@ -224,9 +224,9 @@ dependencies such as kernel modules.
 Boots are quiet by default; ADB `logcat` and `dmesg` remain available. For
 on-screen diagnostics, export `THINKSMART_BOOT_CONSOLE=true` before `lunch`.
 
-For the experimental software echo cancellation build, export
-`THINKSMART_VOICE_AEC=true` before `lunch` and build `vendorimage`.
-Unset the variable for the standard build.
+Software echo cancellation for calls (WebRTC) is part of the build, as a fallback
+for when Fluence does not run (limits: `audio/fluence/README.md`). To leave it
+out, export `THINKSMART_VOICE_AEC=false` before `lunch` and build `vendorimage`.
 
 A release gets its name as build number: export `BUILD_NUMBER=agile-alpaca-1` before `m`, always two lowercase words and
 a number. **Settings > System > System update** then shows "Agile Alpaca 1"; it calls any other build a test build.

@@ -38,8 +38,12 @@ Verify speakerphone with audio in both directions and check for echo in
 the captured uplink. Readback alone does not measure speech quality,
 simultaneous speech, or wake-word accuracy.
 
-The experimental WebRTC fallback runs only for single-client mono
+The WebRTC fallback, part of the standard build, runs only for single-client mono
 `VOICE_COMMUNICATION` with the built-in mic and a speaker reference when the
 DSP call path is inactive. It does not change ordinary stereo recording,
 noise suppression, or gain control, or expose an app-controlled
 `AcousticEchoCanceler` effect.
+
+Limits of the WebRTC fallback, measured on one unit: it needs about 4 seconds to
+settle, and while both sides talk the local voice gets 6 to 7 dB softer, with
+short parts almost gone. It does not amplify the voice as Fluence does.

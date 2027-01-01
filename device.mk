@@ -29,6 +29,8 @@ $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
 $(call soong_config_set,mainline_common_libinit,set_properties_from,devicetree)
 $(call soong_config_set_bool,tinyhal,thinksmart_fluence,true)
 
+# Open echo canceller (WebRTC) for calls, used when the speech modules of the maker are not running.
+THINKSMART_VOICE_AEC ?= true
 ifeq ($(THINKSMART_VOICE_AEC),true)
 $(call soong_config_set_bool,tinyhal,voice_aec,true)
 endif
