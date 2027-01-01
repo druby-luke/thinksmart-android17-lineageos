@@ -240,6 +240,14 @@ PRODUCT_PACKAGES += \
     tsv_firmware_qcom_msm8953_lenovo_cd_18781y_a506_zap_b02 \
     tsv_firmware_qcom_msm8953_lenovo_cd_18781y_a506_zap_mdt \
     tsv_firmware_qcom_msm8953_lenovo_cd_18781y_tas5782mRCA1_bin \
+    tsv_firmware_thinksmart_fluence_recognition_audproc_bin \
+    tsv_firmware_thinksmart_fluence_voip_cvp_device_bin \
+    tsv_firmware_thinksmart_fluence_voip_cvp_dynamic_bin \
+    tsv_firmware_thinksmart_fluence_voip_cvp_dynamic_cols \
+    tsv_firmware_thinksmart_fluence_voip_cvp_static_bin \
+    tsv_firmware_thinksmart_fluence_voip_cvp_static_cols \
+    tsv_firmware_thinksmart_fluence_voip_cvs_static_bin \
+    tsv_firmware_thinksmart_fluence_voip_cvs_static_cols \
     tsv_firmware_venus_b00 \
     tsv_firmware_venus_b01 \
     tsv_firmware_venus_b02 \
