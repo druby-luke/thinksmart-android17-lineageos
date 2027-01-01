@@ -40,7 +40,6 @@
     <string name="usb_adb_title">No USB debugging meanwhile</string>
     <string name="usb_adb_summary">While host mode is on, this device cannot be reached from a computer over USB. Use wireless debugging, or turn host mode off again. The setting is kept after a restart.</string>
     <string name="update_title">System update</string>
-    <string name="update_summary">Look for a new version, or install one from a file</string>
     <string name="update_installed_title">Installed version</string>
     <string name="update_online_title">Look for a new version</string>
     <string name="update_online_summary">On the internet</string>

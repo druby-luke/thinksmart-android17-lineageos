@@ -73,7 +73,7 @@ of Kiosk Satellite.
 
 You find these in **Settings > System**:
 
-- **System update:** look for a new release and install it, or choose a zip file. No computer needed.
+- **System updates:** look for a new release and install it, or choose a zip file. No computer needed.
 - **ThinkSmart buttons:** let the microphone button and the camera slider also turn the screen on and off.
 - **Performance:** keep the processor at its top speed.
 - **USB host mode:** use the USB port for a keyboard, mouse or Ethernet adapter.
@@ -109,11 +109,12 @@ The first installation needs a Linux computer and a USB cable, and **erases the 
 
 ## Update
 
-Open **Settings > System > System update > Look for a new version**. Your apps, data and settings stay, and the device is back in
+Open **Settings > System > System updates > Look for a new version**. Your apps, data and settings stay, and the device is back in
 about 3 minutes. Leave the power connected. Nothing is installed by itself.
 
 - **On Agile Alpaca 2, 3 and 4** the search does not find new releases since this project got its new name. Download the update
   zip once and choose it on the same page.
+- **On Agile Alpaca 2 to 5** there are two rows: choose **System update**, not **System updates**.
 - **On Agile Alpaca 1** the page is called **Update from a file**: download the update zip and choose it there.
 - **On a build from someone else, or one you made yourself,** you need a clean installation once, because it has another
   signing key.
