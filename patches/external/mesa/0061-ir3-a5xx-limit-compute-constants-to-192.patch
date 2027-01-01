@@ -4,20 +4,24 @@ Date: Tue, 27 Oct 2026 01:01:51 +0000
 Subject: [PATCH] ir3/a5xx: limit compute constants to 192
 
 In compute shaders the descriptors of storage buffers and images are at
-c192 as well as at c448, and uploads wrap back to 0 at an offset of 256.
-Constants from c192 on read something else.
+c192 as well as at c448, and uploads wrap back to 0 at an offset of 256,
+so larger constant files read something else.
 
-Limit the compute budget to 192, as the vendor driver does; the compiler
-loads what no longer fits from the buffer.
+Limit the compute budget to 192; the compiler loads what no longer fits
+from the buffer.
 
+Part-of: <https://gitlab.freedesktop.org/mesa/mesa/-/merge_requests/46043>
+[message rewritten, code comment shortened. On an A506 uniform arrays of
+200 to 256 vec4 still read right; 300 to 500 give wrong values without
+this patch, and 240 too when the shader uses 48 other constants.]
 (cherry picked from commit cdbb8192bad272ba1c7e4810eb6cc26ef20f714c)
 Assisted-by: LLM
 
 diff --git a/src/freedreno/ir3/ir3_compiler.c b/src/freedreno/ir3/ir3_compiler.c
-index 475a5f0ed91df508228b8896233e53f3ca5240d4..7b3aee1a2cda9a3374f2c863bbd846f6803223be 100644
+index 4a6fd05..7753a00 100644
 --- a/src/freedreno/ir3/ir3_compiler.c
 +++ b/src/freedreno/ir3/ir3_compiler.c
-@@ -331,9 +331,17 @@ ir3_compiler_create(struct fd_device *dev, const struct fd_dev_id *dev_id,
+@@ -328,9 +328,17 @@ ir3_compiler_create(struct fd_device *dev, const struct fd_dev_id *dev_id,
        /* a5xx maps the UAV descriptor table into the top 64 vec4 of the
         * constant window, so the fs can use only the 448 below it.
         */
