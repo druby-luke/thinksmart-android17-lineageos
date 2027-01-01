@@ -6,6 +6,7 @@ What changes for you as a user, newest first. Every quarter gets a new animal; t
 
 ### Fixed
 - **Settings > System** had two rows about updates, and the one of Android did nothing useful. There is one row now, **System updates**: it shows the installed version and opens our page.
+- **A clear message when GitHub asks you to wait.** GitHub answers a limited number of requests per hour for all devices in one home together. When they are used up, the page for updates and the one for Kiosk Satellite now say from what time it works again, instead of telling you to check the network.
 
 ## Agile Alpaca 5
 

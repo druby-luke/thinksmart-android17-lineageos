@@ -105,8 +105,9 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
             refresh();
             if (!KioskInstaller.running()) {
                 mFollowing = false;
-                int failure = KioskInstaller.failure();
-                mInstall.setSummary(failure != 0 ? failure : R.string.kiosk_install_summary);
+                KioskInstaller.Failed failure = KioskInstaller.failure();
+                mInstall.setSummary(failure != null ? failure.message(requireContext())
+                        : getString(R.string.kiosk_install_summary));
                 return;
             }
             mFollowing = true;
@@ -231,7 +232,7 @@ public class KioskActivity extends CollapsingToolbarBaseActivity {
                 } catch (KioskInstaller.Failed e) {
                     ui(() -> {
                         busy(false);
-                        mInstall.setSummary(e.text);
+                        mInstall.setSummary(e.message(app));
                     });
                 }
             }, "kiosk-install").start();

@@ -14,6 +14,7 @@ import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
+import android.text.format.DateFormat;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -31,6 +32,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.DigestInputStream;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
+import java.util.Date;
 import java.util.HexFormat;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
@@ -59,9 +61,22 @@ final class KioskInstaller {
     /** A failure with a text for the user. */
     static class Failed extends Exception {
         final int text;
+        /** For the text with a time in it: when it works again. Otherwise 0. */
+        final long until;
 
         Failed(int text) {
+            this(text, 0);
+        }
+
+        Failed(int text, long until) {
             this.text = text;
+            this.until = until;
+        }
+
+        String message(Context context) {
+            if (until == 0) return context.getString(text);
+            return context.getString(text,
+                    DateFormat.getTimeFormat(context).format(new Date(until)));
         }
     }
 
@@ -70,11 +85,14 @@ final class KioskInstaller {
 
     private KioskInstaller() {}
 
-    /** Text of the last failure, or 0: a page that was opened later shows it too. */
-    private static volatile int sFailure;
+    /** The last failure, or null: a page that was opened later shows it too. */
+    private static volatile Failed sFailure;
 
-    static int failure() {
-        return sFailure;
+    static Failed failure() {
+        Failed failure = sFailure;
+        // "Try again after 14:05" says nothing any more once it is later than that.
+        if (failure != null && failure.until != 0 && System.currentTimeMillis() >= failure.until) return null;
+        return failure;
     }
 
     static boolean running() {
@@ -115,11 +133,11 @@ final class KioskInstaller {
     /** Downloads, checks and installs. Takes minutes: not for the main thread. */
     static void run(Context context, IntConsumer percent) throws Failed {
         if (!RUNNING.compareAndSet(false, true)) throw new Failed(R.string.kiosk_grant_busy);
-        sFailure = 0;
+        sFailure = null;
         try {
             attempt(context, percent);
         } catch (Failed e) {
-            sFailure = e.text;
+            sFailure = e;
             throw e;
         } finally {
             RUNNING.set(false);
@@ -148,14 +166,16 @@ final class KioskInstaller {
         }
     }
 
-    private static HttpsURLConnection open(String url) throws IOException {
+    private static HttpsURLConnection open(String url) throws IOException, Failed {
         HttpsURLConnection c = (HttpsURLConnection) new URL(url).openConnection();
         c.setConnectTimeout(TIMEOUT_MS);
         c.setReadTimeout(TIMEOUT_MS);
         c.setRequestProperty("User-Agent", "ThinkSmartSettings");
         if (c.getResponseCode() != HttpsURLConnection.HTTP_OK) {
             int code = c.getResponseCode();
+            long until = RateLimit.until(code, c);
             c.disconnect();
+            if (until != 0) throw new Failed(R.string.kiosk_install_limited, until);
             throw new IOException("HTTP " + code);
         }
         return c;

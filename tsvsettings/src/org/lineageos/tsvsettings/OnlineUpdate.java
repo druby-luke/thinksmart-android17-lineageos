@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Settings;
+import android.text.format.DateFormat;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -21,6 +22,7 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.Date;
 import java.util.function.IntConsumer;
 
 /**
@@ -164,6 +166,21 @@ final class OnlineUpdate {
         }
     }
 
+    /** The requests of this hour are used up. */
+    static final class Limited extends Final {
+        final long until;
+
+        Limited(long until) {
+            super("rate limit");
+            this.until = until;
+        }
+
+        String message(Context context) {
+            return context.getString(R.string.update_limited,
+                    DateFormat.getTimeFormat(context).format(new Date(until)));
+        }
+    }
+
     /** The server answers, but not now, such as after too many requests. */
     static final class Busy extends IOException {
         Busy(String message) {
@@ -172,7 +189,7 @@ final class OnlineUpdate {
     }
 
     /** An answer that does not get better by asking again. */
-    static final class Final extends IOException {
+    static class Final extends IOException {
         Final(String message) {
             super(message);
         }
@@ -212,7 +229,9 @@ final class OnlineUpdate {
             String range = c.getHeaderField("Content-Range");
             if (code == HttpURLConnection.HTTP_PARTIAL && range != null && range.startsWith("bytes " + from + "-")) return c;
             String to = c.getHeaderField("Location");
+            long limited = RateLimit.until(code, c);
             c.disconnect();
+            if (limited != 0) throw new Limited(limited);
             if (code >= 300 && code < 400 && to != null) {
                 String next = new URL(here, to).toString();
                 if (here.getProtocol().equals("https") && !next.startsWith("https:")) throw new Final("from https to http");
