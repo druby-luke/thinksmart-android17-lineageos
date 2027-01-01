@@ -29,6 +29,8 @@ import java.io.IOException;
  * Interface: https://kiosksatellite.com/docs/custom-roms/
  */
 public class RomUpdateService extends Service {
+    /** Not earlier after a refusal, also when the clock of the device is ahead. */
+    private static final long LIMITED_WAIT_MS = 5 * 60_000;
     private static final String TAG = "TsvSettings";
     private static final int FIRST_TRIES = 40;
     private static final int FIRST_WAIT_MS = 15_000;
@@ -41,6 +43,8 @@ public class RomUpdateService extends Service {
     private static int sFeed;
     private static boolean sAsked;
     private static String sCheckError = "";
+    /** From this time sCheckError is no longer true, or 0. */
+    private static long sCheckErrorUntil;
     private static long sChecked;
     private static String sState = "idle";
     private static int sPercent = -1;
@@ -74,6 +78,16 @@ public class RomUpdateService extends Service {
         }
     }
 
+    /** Once GitHub answers again, the text with the time goes and lookFirst() may look again. */
+    private static void forgetLimit() {
+        synchronized (RomUpdateService.class) {
+            if (sCheckErrorUntil == 0 || sChecking || System.currentTimeMillis() < sCheckErrorUntil) return;
+            sCheckErrorUntil = 0;
+            sCheckError = "";
+            sAsked = false;
+        }
+    }
+
     /** Once, and again as long as there is no answer: right after a start the network is often not there yet. */
     private static void lookFirst(Context app) {
         int feed;
@@ -101,10 +115,15 @@ public class RomUpdateService extends Service {
         changed(app);
         OnlineUpdate.Release found = null;
         String error = "";
+        long until = 0;
         try {
             found = OnlineUpdate.find(app);
         } catch (UpdateActivity.Refused e) {
             error = app.getString(e.text);
+        } catch (OnlineUpdate.Limited e) {
+            Log.w(TAG, "no answer about a new version", e);
+            error = e.message(app);
+            until = Math.max(e.until, System.currentTimeMillis() + LIMITED_WAIT_MS);
         } catch (Exception e) {
             Log.w(TAG, "no answer about a new version", e);
             again = e instanceof IOException && !(e instanceof OnlineUpdate.Final) && !(e instanceof OnlineUpdate.Busy);
@@ -114,6 +133,7 @@ public class RomUpdateService extends Service {
             if (feed != sFeed) return false;
             sChecking = false;
             sCheckError = error;
+            sCheckErrorUntil = until;
             // Without an answer the last one stays.
             if (error.isEmpty()) {
                 sFound = found;
@@ -127,6 +147,7 @@ public class RomUpdateService extends Service {
     private final IRomUpdateService.Stub mBinder = new IRomUpdateService.Stub() {
         @Override
         public String status() {
+            forgetLimit();
             // The app itself waits 12 hours: it expects that the system looks after every start.
             if (allowed()) lookFirst(getApplicationContext());
             String notInstalled = UpdateActivity.failedText(RomUpdateService.this);
@@ -199,6 +220,7 @@ public class RomUpdateService extends Service {
                     sFound = null;
                     sChecking = false;
                     sCheckError = "";
+                    sCheckErrorUntil = 0;
                     sChecked = 0;
                 }
                 changed(getApplicationContext());

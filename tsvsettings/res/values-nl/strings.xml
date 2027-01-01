@@ -26,6 +26,7 @@
     <string name="update_looking">Nieuwe versie zoeken…</string>
     <string name="update_newest">Je hebt de nieuwste versie</string>
     <string name="update_no_answer">Geen antwoord. Controleer het netwerk en probeer het opnieuw.</string>
+    <string name="update_limited">Te veel verzoeken aan GitHub vanaf dit netwerk. Probeer het na %1$s opnieuw.</string>
     <string name="update_downloading">Downloaden: %1$d %%</string>
     <string name="update_verifying">Download controleren…</string>
     <string name="update_no_release">De nieuwste versie heeft geen pakket voor dit apparaat</string>
@@ -65,6 +66,7 @@
     <string name="kiosk_install_progress">Downloaden: %1$d%%</string>
     <string name="kiosk_install_installing">Controleren en installeren…</string>
     <string name="kiosk_install_no_network">Het downloaden is niet gelukt. Controleer het netwerk en probeer het opnieuw.</string>
+    <string name="kiosk_install_limited">Te veel verzoeken aan GitHub vanaf dit netwerk. Probeer het na %1$s opnieuw.</string>
     <string name="kiosk_install_no_ssl">Geen veilige verbinding. Controleer de datum, de tijd en het netwerk, en probeer het opnieuw.</string>
     <string name="kiosk_install_not_found">Geen geschikte versie gevonden bij de maker van de app.</string>
     <string name="kiosk_install_no_space">Niet genoeg vrije ruimte op dit apparaat.</string>

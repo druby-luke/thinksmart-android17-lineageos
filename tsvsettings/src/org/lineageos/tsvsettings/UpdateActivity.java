@@ -313,6 +313,9 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                     });
                 } catch (Refused e) {
                     ui(() -> busy(true, false, getString(e.text)));
+                } catch (OnlineUpdate.Limited e) {
+                    Log.w(TAG, "no answer about a new version", e);
+                    ui(() -> busy(true, false, e.message(app)));
                 } catch (Exception e) {
                     Log.w(TAG, "no answer about a new version", e);
                     ui(() -> busy(true, false, getString(R.string.update_no_answer)));
@@ -411,6 +414,8 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                                 status(true, true, app.getString(R.string.update_downloading, percent));
                                 RomUpdateService.progress(app, "downloading", percent, "");
                             });
+                } catch (OnlineUpdate.Limited e) {
+                    throw e;
                 } catch (IOException e) {
                     Log.w(TAG, "download", e);
                     throw new Refused(R.string.update_no_download);
@@ -454,6 +459,10 @@ public class UpdateActivity extends CollapsingToolbarBaseActivity {
                 } catch (Refused e) {
                     deleteCopy();
                     failed(app, online, app.getString(e.text));
+                } catch (OnlineUpdate.Limited e) {
+                    Log.w(TAG, "download", e);
+                    deleteCopy();
+                    failed(app, online, e.message(app));
                 } catch (GeneralSecurityException e) {
                     Log.w(TAG, "signature", e);
                     deleteCopy();

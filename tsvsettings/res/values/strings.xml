@@ -46,6 +46,7 @@
     <string name="update_looking">Looking for a new version…</string>
     <string name="update_newest">You have the newest version</string>
     <string name="update_no_answer">No answer. Check the network and try again.</string>
+    <string name="update_limited">Too many requests to GitHub from this network. Try again after %1$s.</string>
     <string name="update_downloading">Downloading: %1$d %%</string>
     <string name="update_verifying">Checking the download…</string>
     <string name="update_no_release">The newest release has no package for this device</string>
@@ -86,6 +87,7 @@
     <string name="kiosk_install_progress">Downloading: %1$d%%</string>
     <string name="kiosk_install_installing">Checking and installing…</string>
     <string name="kiosk_install_no_network">The download did not work. Check the network and try again.</string>
+    <string name="kiosk_install_limited">Too many requests to GitHub from this network. Try again after %1$s.</string>
     <string name="kiosk_install_no_ssl">No safe connection. Check the date, the time and the network, and try again.</string>
     <string name="kiosk_install_not_found">No suitable version found at the maker of the app.</string>
     <string name="kiosk_install_no_space">Not enough free space on this device.</string>
