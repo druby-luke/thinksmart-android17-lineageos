@@ -24,6 +24,17 @@ panel or a full kiosk.
 **[Install guide](docs/flashing.md)** ·
 **[What's new](CHANGELOG.md)**
 
+## Support this project
+
+This ROM is free. If it gave your ThinkSmart View a second life, you can support the work:
+
+<p>
+  <a href="https://ko-fi.com/drubyluke"><img alt="Support me on Ko-fi" src="https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=kofi&logoColor=white" height="32"></a>
+  <a href="https://paypal.me/LukeSmolders"><img alt="Donate with PayPal" src="https://img.shields.io/badge/PayPal-donate-00457c?logo=paypal&logoColor=white" height="32"></a>
+</p>
+
+Donations are optional. They do not buy support or a warranty.
+
 > [!CAUTION]
 > ## You can brick your device. You do this at your own risk.
 >
