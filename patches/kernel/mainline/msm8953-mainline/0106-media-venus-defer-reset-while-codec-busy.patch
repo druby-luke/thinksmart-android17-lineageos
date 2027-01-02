@@ -17,6 +17,8 @@ of a powered-off core and panic.
   in one recovery episode the driver gives up.
 - If the first runtime resume fails, nothing is torn down: the handler
   goes straight to the bounded retry with the errno of the resume.
+- If a runtime resume fails after raising bandwidth or enabling clocks,
+  undo the completed steps before retrying. Preserve the resume errno.
 - Wait for a running irq handler before the core can lose power.
 - If a later power-up step fails, leave before enable_irq() and
   hfi_core_init(). If hfi_core_init() fails, mask the IRQ again and
@@ -38,11 +40,11 @@ of a powered-off core and panic.
 
 Assisted-by: LLM
 ---
- drivers/media/platform/qcom/venus/core.c |  251 +++++++++++++++++++++++++-----
+ drivers/media/platform/qcom/venus/core.c |  277 ++++++++++++++++++++++++++----
  drivers/media/platform/qcom/venus/core.h |   14 ++
  drivers/media/platform/qcom/venus/vdec.c |    8 +
  drivers/media/platform/qcom/venus/venc.c |    8 +
- 4 files changed, 240 insertions(+), 41 deletions(-)
+ 4 files changed, 262 insertions(+), 45 deletions(-)
 
 diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
 --- a/drivers/media/platform/qcom/venus/core.c
@@ -368,6 +370,51 @@ diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/q
  }
  
  static u32 to_v4l2_codec_type(u32 codec)
+@@ -640,22 +815,40 @@ static __maybe_unused int venus_runtime_resume(struct device *dev)
+ static __maybe_unused int venus_runtime_resume(struct device *dev)
+ {
+ 	struct venus_core *core = dev_get_drvdata(dev);
+ 	const struct venus_pm_ops *pm_ops = core->pm_ops;
+-	int ret;
++	int ret, err;
+ 
+ 	ret = icc_set_bw(core->video_path, kbps_to_icc(20000), 0);
+ 	if (ret)
+ 		return ret;
+ 
+ 	ret = icc_set_bw(core->cpucfg_path, kbps_to_icc(1000), 0);
+ 	if (ret)
+-		return ret;
++		goto err_video_bw;
+ 
+ 	if (pm_ops->core_power) {
+ 		ret = pm_ops->core_power(core, POWER_ON);
+ 		if (ret)
+-			return ret;
++			goto err_cpucfg_bw;
+ 	}
+ 
+-	return hfi_core_resume(core, false);
++	ret = hfi_core_resume(core, false);
++	if (!ret)
++		return 0;
++
++	if (pm_ops->core_power) {
++		err = pm_ops->core_power(core, POWER_OFF);
++		if (err)
++			dev_warn_ratelimited(dev, "failed to roll back core power: %d\n", err);
++	}
++
++err_cpucfg_bw:
++	err = icc_set_bw(core->cpucfg_path, 0, 0);
++	if (err)
++		dev_warn_ratelimited(dev, "failed to roll back CPU bandwidth: %d\n", err);
++err_video_bw:
++	err = icc_set_bw(core->video_path, 0, 0);
++	if (err)
++		dev_warn_ratelimited(dev, "failed to roll back video bandwidth: %d\n", err);
++	return ret;
+ }
 diff --git a/drivers/media/platform/qcom/venus/core.h b/drivers/media/platform/qcom/venus/core.h
 --- a/drivers/media/platform/qcom/venus/core.h
 +++ b/drivers/media/platform/qcom/venus/core.h
