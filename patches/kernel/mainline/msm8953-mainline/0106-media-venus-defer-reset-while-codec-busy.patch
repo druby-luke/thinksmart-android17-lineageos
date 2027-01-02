@@ -1,0 +1,500 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: druby-luke <11366524+druby-luke@users.noreply.github.com>
+Date: Fri, 01 Jan 2027 21:30:00 +0100
+Subject: [PATCH] media: venus: defer the recovery reset while a codec is busy
+
+After a firmware error venus_sys_error_handler() restarts the core. The
+decoder and encoder can still be active then: the autosuspend delay is
+2 s and the decoder holds a runtime PM reference while it streams. The
+core cannot lose power, so the reset fails, and the old code retried it
+regardless. With a session held open the irq thread could read registers
+of a powered-off core and panic.
+
+- Suspend both codec devices before the reset. While one is still in use,
+  defer the reset: retry after 10 ms, after 200 retries every 100 ms.
+  Only these suspend checks may retry without a limit.
+- Any other failure, whatever its errno, is retried after 1 s. After six
+  in one recovery episode the driver gives up.
+- If the first runtime resume fails, nothing is torn down: the handler
+  goes straight to the bounded retry with the errno of the resume.
+- If a runtime resume fails after raising bandwidth or enabling clocks,
+  undo the completed steps before retrying. Preserve the resume errno.
+- Wait for a running irq handler before the core can lose power.
+- If a later power-up step fails, leave before enable_irq() and
+  hfi_core_init(). If hfi_core_init() fails, mask the IRQ again and
+  wait for its handler before the PM reference is dropped.
+- The firmware can fail again during hfi_core_init(). The IRQ was then
+  masked twice and enabled once, so every later init timed out. Track the
+  mask in irq_masked, and do not report a recovery when a new error came
+  in after the init: that one is retried too.
+- A failed suspend of the dead firmware leaves runtime_error set, and
+  every later resume then returns -EINVAL. Clear it at the start of the
+  handler, or the retries cannot succeed. Keep the recorded PM state: a
+  core that is suspended must go through the real resume callback. If the
+  error cannot be cleared, retry without tearing anything down, and
+  remember that the core is on: a failed pm_runtime_set_active() records
+  it as suspended.
+- Giving up is not a recovery: sys_error stays set, so new work gets
+  -EIO, and bit 1 tells callers that wait in queue_setup to return -EIO.
+  Open sessions can still be closed. Video is down until a reboot.
+
+Assisted-by: LLM
+---
+ drivers/media/platform/qcom/venus/core.c |  277 ++++++++++++++++++++++++++----
+ drivers/media/platform/qcom/venus/core.h |   14 ++
+ drivers/media/platform/qcom/venus/vdec.c |    8 +
+ drivers/media/platform/qcom/venus/venc.c |    8 +
+ 4 files changed, 262 insertions(+), 45 deletions(-)
+
+diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
+--- a/drivers/media/platform/qcom/venus/core.c
++++ b/drivers/media/platform/qcom/venus/core.c
+@@ -69,14 +69,22 @@ static void venus_event_notify(struct ve
+ 	}
+ 
+ 	mutex_lock(&core->lock);
++	if (!test_bit(0, &core->sys_error)) {
++		/* New error episode: restart the recovery retry counters. */
++		core->recovery_busy_retries = 0;
++		core->recovery_hard_retries = 0;
++	}
+ 	set_bit(0, &core->sys_error);
+ 	set_bit(0, &core->dump_core);
+ 	list_for_each_entry(inst, &core->instances, list)
+ 		inst->ops->event_notify(inst, EVT_SESSION_ERROR, NULL);
++	/* Already masked: the recovery handler takes care of the retry. */
++	if (!core->irq_masked) {
++		core->irq_masked = true;
++		disable_irq_nosync(core->irq);
++		schedule_delayed_work(&core->work, msecs_to_jiffies(10));
++	}
+ 	mutex_unlock(&core->lock);
+-
+-	disable_irq_nosync(core->irq);
+-	schedule_delayed_work(&core->work, msecs_to_jiffies(10));
+ }
+ 
+ static const struct hfi_core_ops venus_core_ops = {
+@@ -84,29 +92,99 @@ static const struct hfi_core_ops venus_c
+ };
+ 
+ #define RPM_WAIT_FOR_IDLE_MAX_ATTEMPTS 10
++#define VENUS_RECOVERY_MAX_HARD_RETRIES 5
++
++/*
++ * The core only loses power when the decoder and the encoder are suspended.
++ * Do not wait for their autosuspend delay. Returns 0 when the device does not
++ * keep the core on (not probed yet, runtime PM not enabled yet, already
++ * suspended), -EAGAIN or -EBUSY when it is still in use, and any other error,
++ * which the caller treats as a hard error.
++ */
++static int venus_suspend_codec(struct device *dev)
++{
++	int ret;
++
++	/* Not probed (yet) */
++	if (!dev)
++		return 0;
++
++	ret = pm_runtime_suspend(dev);
++	/* Runtime PM is not enabled (yet) */
++	if (ret == -EACCES && pm_runtime_status_suspended(dev))
++		return 0;
++
++	/* 1 means already suspended */
++	return min(ret, 0);
++}
++
++#ifdef CONFIG_PM
++/*
++ * The core cannot suspend once its firmware has failed: the HFI suspend returns
++ * an error before the power is cut. Runtime PM keeps that error and refuses
++ * every resume, although the core is still on. Setting the status clears the
++ * error. Set the recorded one, because a suspended core must go through the
++ * real resume. Only after a failed pm_runtime_set_active() the record is wrong,
++ * see pm_still_active.
++ */
++static int venus_clear_pm_error(struct venus_core *core)
++{
++	struct device *dev = core->dev;
++	bool active;
++	int ret;
++
++	if (!dev->power.runtime_error)
++		return 0;
++
++	active = core->pm_still_active || !pm_runtime_status_suspended(dev);
++	ret = active ? pm_runtime_set_active(dev) : pm_runtime_set_suspended(dev);
++	/* A failed set_active records suspended, but the core is still on. */
++	core->pm_still_active = ret && active;
++
++	return ret;
++}
++#else
++static int venus_clear_pm_error(struct venus_core *core) { return 0; }
++#endif
+ 
+ static void venus_sys_error_handler(struct work_struct *work)
+ {
+ 	struct venus_core *core =
+ 			container_of(work, struct venus_core, work.work);
+-	int ret, i, max_attempts = RPM_WAIT_FOR_IDLE_MAX_ATTEMPTS;
+-	const char *err_msg = "";
++	int ret, i;
++	const char *err_msg;
++	unsigned int delay;
+ 	bool failed = false;
++	bool busy = false;
+ 
+-	ret = pm_runtime_get_sync(core->dev);
++	/* The irq is masked. Wait for its thread before the core can power off. */
++	synchronize_irq(core->irq);
++
++	ret = venus_clear_pm_error(core);
++	if (ret) {
++		dev_warn_ratelimited(core->dev,
++				     "System error has occurred, recovery failed to clear the PM error\n");
++		goto retry;
++	}
++
++	ret = pm_runtime_resume_and_get(core->dev);
+ 	if (ret < 0) {
+-		err_msg = "resume runtime PM";
+-		max_attempts = 0;
+-		failed = true;
++		/* No PM reference is held and nothing is torn down yet. */
++		dev_warn_ratelimited(core->dev,
++				     "System error has occurred, recovery failed to resume runtime PM\n");
++		goto retry;
+ 	}
+ 
+ 	core->ops->core_deinit(core);
+ 	core->state = CORE_UNINIT;
+ 
+-	for (i = 0; i < max_attempts; i++) {
+-		if (!pm_runtime_active(core->dev_dec) && !pm_runtime_active(core->dev_enc))
+-			break;
+-		msleep(10);
++	ret = venus_suspend_codec(core->dev_dec);
++	if (!ret)
++		ret = venus_suspend_codec(core->dev_enc);
++	if (ret) {
++		busy = ret == -EAGAIN || ret == -EBUSY;
++		pm_runtime_put_sync(core->dev);
++		goto retry;
+ 	}
+ 
+ 	mutex_lock(&core->lock);
+@@ -118,15 +196,30 @@ static void venus_sys_error_handler(stru
+ 		clear_bit(0, &core->dump_core);
+ 	}
+ 
+-	pm_runtime_put_sync(core->dev);
++	ret = pm_runtime_put_sync(core->dev);
++	/* A codec device can be in use again, for example to close a session. */
++	if (ret >= 0 && !pm_runtime_suspended(core->dev))
++		ret = -EBUSY;
++	if (ret < 0) {
++		busy = ret == -EAGAIN || ret == -EBUSY;
++		mutex_unlock(&core->lock);
++		goto retry;
++	}
+ 
+-	for (i = 0; i < max_attempts; i++) {
++	for (i = 0; i < RPM_WAIT_FOR_IDLE_MAX_ATTEMPTS; i++) {
+ 		if (!core->pmdomains ||
+ 		    !pm_runtime_active(core->pmdomains->pd_devs[0]))
+ 			break;
+ 		usleep_range(1000, 1500);
+ 	}
+ 
++	/* A codec device can have resumed the core again while we waited. */
++	if (!pm_runtime_suspended(core->dev)) {
++		busy = true;
++		mutex_unlock(&core->lock);
++		goto retry;
++	}
++
+ 	hfi_reinit(core);
+ 
+ 	ret = pm_runtime_get_sync(core->dev);
+@@ -134,46 +227,128 @@ static void venus_sys_error_handler(stru
+ 		err_msg = "resume runtime PM";
+ 		failed = true;
+ 	}
+-
+-	ret = venus_boot(core);
+-	if (ret && !failed) {
+-		err_msg = "boot Venus";
+-		failed = true;
++	if (!failed) {
++		ret = venus_boot(core);
++		if (ret) {
++			err_msg = "boot Venus";
++			failed = true;
++		}
+ 	}
+-
+-	ret = hfi_core_resume(core, true);
+-	if (ret && !failed) {
+-		err_msg = "resume HFI";
+-		failed = true;
++	if (!failed) {
++		ret = hfi_core_resume(core, true);
++		if (ret) {
++			err_msg = "resume HFI";
++			failed = true;
++		}
++	}
++	if (failed) {
++		/*
++		 * Exit before enable_irq() and hfi_core_init(): the IRQ
++		 * stays masked and the PM reference is balanced, so a
++		 * failed power-up cannot reach the irq thread while the
++		 * core is powered off. Retry through the bounded path.
++		 */
++		pm_runtime_put_sync(core->dev);
++		mutex_unlock(&core->lock);
++		dev_warn_ratelimited(core->dev,
++				     "System error has occurred, recovery failed to %s\n",
++				     err_msg);
++		goto retry;
+ 	}
+ 
++	core->irq_masked = false;
+ 	enable_irq(core->irq);
+ 
+ 	mutex_unlock(&core->lock);
+ 
+ 	ret = hfi_core_init(core);
+-	if (ret && !failed) {
+-		err_msg = "init HFI";
+-		failed = true;
++	if (ret) {
++		/*
++		 * Mask the IRQ, unless a new error already did, and wait for
++		 * a running handler before the put can power the core off.
++		 * The handler can need core->lock, so wait without it.
++		 */
++		mutex_lock(&core->lock);
++		if (!core->irq_masked) {
++			core->irq_masked = true;
++			disable_irq_nosync(core->irq);
++		}
++		mutex_unlock(&core->lock);
++		synchronize_irq(core->irq);
++		pm_runtime_put_sync(core->dev);
++		dev_warn_ratelimited(core->dev,
++				     "System error has occurred, recovery failed to init HFI\n");
++		goto retry;
+ 	}
+ 
+ 	pm_runtime_put_sync(core->dev);
+ 
+-	if (failed) {
+-		disable_irq_nosync(core->irq);
+-		dev_warn_ratelimited(core->dev,
+-				     "System error has occurred, recovery failed to %s\n",
+-				     err_msg);
+-		schedule_delayed_work(&core->work, msecs_to_jiffies(10));
+-		return;
++	mutex_lock(&core->lock);
++	if (core->irq_masked) {
++		/* The firmware failed again during or after hfi_core_init(). */
++		mutex_unlock(&core->lock);
++		ret = -EIO;
++		goto retry;
+ 	}
+-
+ 	dev_warn(core->dev, "system error has occurred (recovered)\n");
+-
+-	mutex_lock(&core->lock);
+ 	clear_bit(0, &core->sys_error);
++	core->recovery_busy_retries = 0;
++	core->recovery_hard_retries = 0;
+ 	wake_up_all(&core->sys_err_done);
+ 	mutex_unlock(&core->lock);
++	return;
++
++retry:
++	mutex_lock(&core->lock);
++	/*
++	 * Unbounded busy retries are reserved for the suspend gates above.
++	 * Resume, boot and HFI failures always take the bounded path below,
++	 * regardless of errno.
++	 */
++	if (busy) {
++		/*
++		 * Back off to 100 ms after 200 retries so a stuck client does
++		 * not wake the CPU at 100 Hz.
++		 */
++		core->recovery_busy_retries++;
++		delay = core->recovery_busy_retries < 200 ? 10 : 100;
++		mutex_unlock(&core->lock);
++		dev_warn_ratelimited(core->dev,
++				     "recovery deferred: codec busy\n");
++	} else if (++core->recovery_hard_retries <=
++		   VENUS_RECOVERY_MAX_HARD_RETRIES) {
++		mutex_unlock(&core->lock);
++		dev_warn_ratelimited(core->dev,
++				     "recovery: hard error %d, retrying\n", ret);
++		delay = 1000;
++	} else {
++		unsigned int n = core->recovery_hard_retries;
++
++		core->recovery_busy_retries = 0;
++		core->recovery_hard_retries = 0;
++		/*
++		 * Permanent failure: keep sys_error set so new codec work
++		 * stays rejected, and mark it permanent (bit 1) so blocked
++		 * callers wake with -EIO instead of proceeding as if the
++		 * recovery succeeded. Existing sessions can still close:
++		 * session ops fail fast then. The IRQ stays
++		 * disabled: enabling it with the core possibly powered off
++		 * is this driver's panic path. Video stays down until
++		 * reboot.
++		 */
++		set_bit(1, &core->sys_error);
++		/* A new error may have queued the work already. */
++		cancel_delayed_work(&core->work);
++		wake_up_all(&core->sys_err_done);
++		mutex_unlock(&core->lock);
++		dev_err(core->dev,
++			"recovery: giving up after %u hard errors (last %d); video down until reboot\n",
++			n, ret);
++		return;
++	}
++	/* A new error may have queued the work already: use our delay. */
++	mod_delayed_work(system_percpu_wq, &core->work,
++			 msecs_to_jiffies(delay));
+ }
+ 
+ static u32 to_v4l2_codec_type(u32 codec)
+@@ -640,22 +815,40 @@ static __maybe_unused int venus_runtime_resume(struct device *dev)
+ static __maybe_unused int venus_runtime_resume(struct device *dev)
+ {
+ 	struct venus_core *core = dev_get_drvdata(dev);
+ 	const struct venus_pm_ops *pm_ops = core->pm_ops;
+-	int ret;
++	int ret, err;
+ 
+ 	ret = icc_set_bw(core->video_path, kbps_to_icc(20000), 0);
+ 	if (ret)
+ 		return ret;
+ 
+ 	ret = icc_set_bw(core->cpucfg_path, kbps_to_icc(1000), 0);
+ 	if (ret)
+-		return ret;
++		goto err_video_bw;
+ 
+ 	if (pm_ops->core_power) {
+ 		ret = pm_ops->core_power(core, POWER_ON);
+ 		if (ret)
+-			return ret;
++			goto err_cpucfg_bw;
+ 	}
+ 
+-	return hfi_core_resume(core, false);
++	ret = hfi_core_resume(core, false);
++	if (!ret)
++		return 0;
++
++	if (pm_ops->core_power) {
++		err = pm_ops->core_power(core, POWER_OFF);
++		if (err)
++			dev_warn_ratelimited(dev, "failed to roll back core power: %d\n", err);
++	}
++
++err_cpucfg_bw:
++	err = icc_set_bw(core->cpucfg_path, 0, 0);
++	if (err)
++		dev_warn_ratelimited(dev, "failed to roll back CPU bandwidth: %d\n", err);
++err_video_bw:
++	err = icc_set_bw(core->video_path, 0, 0);
++	if (err)
++		dev_warn_ratelimited(dev, "failed to roll back video bandwidth: %d\n", err);
++	return ret;
+ }
+diff --git a/drivers/media/platform/qcom/venus/core.h b/drivers/media/platform/qcom/venus/core.h
+--- a/drivers/media/platform/qcom/venus/core.h
++++ b/drivers/media/platform/qcom/venus/core.h
+@@ -175,8 +175,15 @@ struct venus_format {
+  * @state:	the state of the venus core
+  * @done:	a completion for sync HFI operations
+  * @error:	an error returned during last HFI sync operations
+- * @sys_error:	an error flag that signal system error event
++ * @sys_error:	an error flag that signal system error event; bit 0 is
++ *		the error/recovery in progress, bit 1 marks a permanent
++ *		failure (give-up): new work is rejected and blocked callers
++ *		wake with -EIO, video is down until reboot
+  * @sys_err_done: a waitqueue to wait for system error recovery end
++ * @irq_masked:	the irq is disabled for the recovery, protected by @lock
++ * @pm_still_active: the core is on, but clearing its PM error failed
++ * @recovery_busy_retries: recovery retries while a codec device is busy
++ * @recovery_hard_retries: hard failures in one recovery episode
+  * @core_ops:	the core operations
+  * @pm_ops:	a pointer to pm operations
+  * @pm_lock:	a lock for PM operations
+@@ -238,6 +245,11 @@ struct venus_core {
+ 	unsigned int error;
+ 	unsigned long sys_error;
+ 	wait_queue_head_t sys_err_done;
++	bool irq_masked;
++	bool pm_still_active;
++	/* Both under @lock, reset on a new error event and on success. */
++	unsigned int recovery_busy_retries;
++	unsigned int recovery_hard_retries;
+ 	const struct hfi_core_ops *core_ops;
+ 	const struct venus_pm_ops *pm_ops;
+ 	struct mutex pm_lock;
+diff --git a/drivers/media/platform/qcom/venus/vdec.c b/drivers/media/platform/qcom/venus/vdec.c
+--- a/drivers/media/platform/qcom/venus/vdec.c
++++ b/drivers/media/platform/qcom/venus/vdec.c
+@@ -1077,13 +1077,19 @@ static int vdec_queue_setup(struct vb2_q
+ 	}
+ 
+ 	if (test_bit(0, &core->sys_error)) {
++		/* Permanent failure: do not wait for a recovery */
++		if (test_bit(1, &core->sys_error))
++			return -EIO;
+ 		if (inst->nonblock)
+ 			return -EAGAIN;
+ 
+ 		ret = wait_event_interruptible(core->sys_err_done,
+-					       !test_bit(0, &core->sys_error));
++					       !test_bit(0, &core->sys_error) ||
++					       test_bit(1, &core->sys_error));
+ 		if (ret)
+ 			return ret;
++		if (test_bit(1, &core->sys_error))
++			return -EIO;
+ 	}
+ 
+ 	ret = vdec_pm_get(inst);
+diff --git a/drivers/media/platform/qcom/venus/venc.c b/drivers/media/platform/qcom/venus/venc.c
+--- a/drivers/media/platform/qcom/venus/venc.c
++++ b/drivers/media/platform/qcom/venus/venc.c
+@@ -1115,13 +1115,19 @@ static int venc_queue_setup(struct vb2_q
+ 	}
+ 
+ 	if (test_bit(0, &core->sys_error)) {
++		/* Permanent failure: do not wait for a recovery */
++		if (test_bit(1, &core->sys_error))
++			return -EIO;
+ 		if (inst->nonblock)
+ 			return -EAGAIN;
+ 
+ 		ret = wait_event_interruptible(core->sys_err_done,
+-					       !test_bit(0, &core->sys_error));
++					       !test_bit(0, &core->sys_error) ||
++					       test_bit(1, &core->sys_error));
+ 		if (ret)
+ 			return ret;
++		if (test_bit(1, &core->sys_error))
++			return -EIO;
+ 	}
+ 
+ 	ret = venc_pm_get(inst);
+-- 
+2.56.1
+
