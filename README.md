@@ -97,8 +97,8 @@ what changed for you.
 
 ## Install LineageOS on the ThinkSmart View
 
-The first installation needs a Linux computer and a USB cable, and **erases the device**. The
-**[install guide](docs/flashing.md)** has every command. In short:
+The first installation needs a computer with Linux or [macOS](docs/flashing.md#on-a-mac) and a USB cable, and
+**erases the device**. The **[install guide](docs/flashing.md)** has every command. In short:
 
 1. Read the guide from start to end.
 2. Download the `-install.zip` and check it against `SHA256SUMS`.
