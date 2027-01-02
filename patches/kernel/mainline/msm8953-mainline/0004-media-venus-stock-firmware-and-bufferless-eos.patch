@@ -37,21 +37,21 @@ Source: https://github.com/isilweo/linux/commit/e82e06f1b6539c488fd060e53138d121
 Reference: https://github.com/jethac/lenovo-thinksmart-view/blob/fe9c0a58a1a2b7c4893f2ff76ff5c0b90206d458/kernel/patches/0703-media-venus-vdec-deliver-an-EOS-the-firmware-signals-on-a-returned-buffer.patch
 Base-commit: 1c1a919fd728c881e7ccaf3cf18a3cf3055e0429
 ---
- drivers/media/platform/qcom/venus/core.c       |   5 +
- drivers/media/platform/qcom/venus/core.h       |  18 ++
- drivers/media/platform/qcom/venus/helpers.c    |  52 ++++-
- drivers/media/platform/qcom/venus/hfi.h        |   1 +
- drivers/media/platform/qcom/venus/hfi_msgs.c   |  12 +-
- drivers/media/platform/qcom/venus/hfi_parser.c | 130 +++++++++----
- drivers/media/platform/qcom/venus/hfi_parser.h |   2 +-
- drivers/media/platform/qcom/venus/vdec.c       | 252 +++++++++++++++++++++++--
+ drivers/media/platform/qcom/venus/core.c      |   5 +
+ drivers/media/platform/qcom/venus/core.h      |  18 ++
+ drivers/media/platform/qcom/venus/helpers.c   |  52 +++-
+ drivers/media/platform/qcom/venus/hfi.h       |   1 +
+ drivers/media/platform/qcom/venus/hfi_msgs.c  |  12 +-
+ .../media/platform/qcom/venus/hfi_parser.c    | 130 ++++++---
+ .../media/platform/qcom/venus/hfi_parser.h    |   2 +-
+ drivers/media/platform/qcom/venus/vdec.c      | 252 ++++++++++++++++--
  8 files changed, 410 insertions(+), 62 deletions(-)
 
 diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
-index e040397acdf3349912778475e29d63ac9d327d96..67a728320c3f14830409f72ea073f72ab0e805d8 100644
+index d2562f0b66a0..cb02a9c973d3 100644
 --- a/drivers/media/platform/qcom/venus/core.c
 +++ b/drivers/media/platform/qcom/venus/core.c
-@@ -409,6 +409,11 @@ static int venus_probe(struct platform_device *pdev)
+@@ -460,6 +460,11 @@ static int venus_probe(struct platform_device *pdev)
  	if (!core->res)
  		return -ENODEV;
  
@@ -64,21 +64,21 @@ index e040397acdf3349912778475e29d63ac9d327d96..67a728320c3f14830409f72ea073f72a
  
  	core->pm_ops = venus_pm_get(core->res->hfi_version);
 diff --git a/drivers/media/platform/qcom/venus/core.h b/drivers/media/platform/qcom/venus/core.h
-index 46705a6667762e8975e32947b4cb3355e20754d0..9b704a0d1a6d7d9f61bb59156778590052834734 100644
+index 93fa77f05834..a0dca1aa1bb4 100644
 --- a/drivers/media/platform/qcom/venus/core.h
 +++ b/drivers/media/platform/qcom/venus/core.h
-@@ -9,6 +9,8 @@
- 
+@@ -10,6 +10,8 @@
  #include <linux/bitops.h>
+ #include <linux/dma-mapping.h>
  #include <linux/list.h>
 +#include <linux/spinlock.h>
 +#include <linux/workqueue.h>
  #include <media/videobuf2-v4l2.h>
  #include <media/v4l2-ctrls.h>
  #include <media/v4l2-device.h>
-@@ -30,6 +32,9 @@
- 
- #define VENUS_MAX_FPS			240
+@@ -34,6 +36,9 @@
+ #define VENUS_NP_RESERVE_IOVA_START	0x0
+ #define VENUS_NP_RESERVE_IOVA_SIZE	0x25800000
  
 +#define VENUS_QUIRK_LEGACY_SYS_INIT	BIT(0)
 +#define VENUS_QUIRK_BUFFERLESS_EOS	BIT(1)
@@ -86,15 +86,15 @@ index 46705a6667762e8975e32947b4cb3355e20754d0..9b704a0d1a6d7d9f61bb591567785900
  extern int venus_fw_debug;
  
  struct freq_tbl {
-@@ -250,6 +255,7 @@ struct venus_core {
- 	unsigned long dump_core;
+@@ -256,6 +261,7 @@ struct venus_core {
  	struct of_changeset *ocs;
  	bool hwmode_dev;
+ 	struct dma_iova_state *iova_state;
 +	unsigned long quirks;
  };
  
  struct vdec_controls {
-@@ -345,6 +351,8 @@ struct venus_buffer {
+@@ -351,6 +357,8 @@ struct venus_buffer {
  	struct list_head reg_list;
  	u32 flags;
  	struct list_head ref_list;
@@ -103,7 +103,7 @@ index 46705a6667762e8975e32947b4cb3355e20754d0..9b704a0d1a6d7d9f61bb591567785900
  };
  
  struct clock_data {
-@@ -457,6 +465,11 @@ enum venus_inst_modes {
+@@ -463,6 +471,11 @@ enum venus_inst_modes {
   * @drain_active:	Drain sequence is in progress
   * @flags:	bitmask flags describing current instance mode
   * @dpb_ids:	DPB buffer ID's
@@ -115,7 +115,7 @@ index 46705a6667762e8975e32947b4cb3355e20754d0..9b704a0d1a6d7d9f61bb591567785900
   */
  struct venus_inst {
  	struct list_head list;
-@@ -528,6 +541,11 @@ struct venus_inst {
+@@ -534,6 +547,11 @@ struct venus_inst {
  	bool drain_active;
  	enum venus_inst_modes flags;
  	struct ida dpb_ids;
@@ -128,7 +128,7 @@ index 46705a6667762e8975e32947b4cb3355e20754d0..9b704a0d1a6d7d9f61bb591567785900
  
  #define IS_V1(core)	((core)->res->hfi_version == HFI_VERSION_1XX)
 diff --git a/drivers/media/platform/qcom/venus/helpers.c b/drivers/media/platform/qcom/venus/helpers.c
-index 7c094009c0050bd599f63e8cc4180369bb00de62..f0026b7757c157598f179caebcaeb14757913640 100644
+index 7c094009c005..f0026b7757c1 100644
 --- a/drivers/media/platform/qcom/venus/helpers.c
 +++ b/drivers/media/platform/qcom/venus/helpers.c
 @@ -502,6 +502,10 @@ session_process_buf(struct venus_inst *inst, struct vb2_v4l2_buffer *vbuf)
@@ -240,7 +240,7 @@ index 7c094009c0050bd599f63e8cc4180369bb00de62..f0026b7757c157598f179caebcaeb147
  		if (ret) {
  			return_buf_error(inst, &buf->vb);
 diff --git a/drivers/media/platform/qcom/venus/hfi.h b/drivers/media/platform/qcom/venus/hfi.h
-index 0338841d5992b0b462d82544f610999182869163..066cbb8e558dea0b7bec6b771b89b287dca57b87 100644
+index 0338841d5992..066cbb8e558d 100644
 --- a/drivers/media/platform/qcom/venus/hfi.h
 +++ b/drivers/media/platform/qcom/venus/hfi.h
 @@ -53,6 +53,7 @@ union hfi_get_property {
@@ -252,10 +252,10 @@ index 0338841d5992b0b462d82544f610999182869163..066cbb8e558dea0b7bec6b771b89b287
  /* HFI event callback structure */
  struct hfi_event_data {
 diff --git a/drivers/media/platform/qcom/venus/hfi_msgs.c b/drivers/media/platform/qcom/venus/hfi_msgs.c
-index 5c2025c5acc75369e94b3becff7a1421d1b9ffbf..0eb1bc61fbbe32e2092e450e60af16f47620311e 100644
+index ed6b4e5e5e92..2fc57c202aed 100644
 --- a/drivers/media/platform/qcom/venus/hfi_msgs.c
 +++ b/drivers/media/platform/qcom/venus/hfi_msgs.c
-@@ -273,7 +273,7 @@ static void hfi_sys_init_done(struct venus_core *core, struct venus_inst *inst,
+@@ -276,7 +276,7 @@ static void hfi_sys_init_done(struct venus_core *core, struct venus_inst *inst,
  		goto done;
  	}
  
@@ -264,7 +264,7 @@ index 5c2025c5acc75369e94b3becff7a1421d1b9ffbf..0eb1bc61fbbe32e2092e450e60af16f4
  
  done:
  	core->error = error;
-@@ -506,7 +506,7 @@ static void hfi_session_init_done(struct venus_core *core,
+@@ -509,7 +509,7 @@ static void hfi_session_init_done(struct venus_core *core,
  		goto done;
  	}
  
@@ -273,7 +273,7 @@ index 5c2025c5acc75369e94b3becff7a1421d1b9ffbf..0eb1bc61fbbe32e2092e450e60af16f4
  done:
  	inst->error = error;
  	complete(&inst->done);
-@@ -583,6 +583,14 @@ static void hfi_session_ftb_done(struct venus_core *core,
+@@ -586,6 +586,14 @@ static void hfi_session_ftb_done(struct venus_core *core,
  			buffer_type = HFI_BUFFER_OUTPUT2;
  
  		error = pkt->error_type;
@@ -289,7 +289,7 @@ index 5c2025c5acc75369e94b3becff7a1421d1b9ffbf..0eb1bc61fbbe32e2092e450e60af16f4
  		error = HFI_ERR_SESSION_INVALID_PARAMETER;
  	}
 diff --git a/drivers/media/platform/qcom/venus/hfi_parser.c b/drivers/media/platform/qcom/venus/hfi_parser.c
-index 62fde745f754cdaaf30e360839ff171c6f7359f5..eea042ecdf8aa722c130d2699d80c5a9cb8d3e62 100644
+index 62fde745f754..eea042ecdf8a 100644
 --- a/drivers/media/platform/qcom/venus/hfi_parser.c
 +++ b/drivers/media/platform/qcom/venus/hfi_parser.c
 @@ -65,7 +65,8 @@ fill_buf_mode(struct hfi_plat_caps *cap, const void *data, unsigned int num)
@@ -550,7 +550,7 @@ index 62fde745f754cdaaf30e360839ff171c6f7359f5..eea042ecdf8aa722c130d2699d80c5a9
  		core->max_sessions_supported = MAX_SESSIONS;
  
 diff --git a/drivers/media/platform/qcom/venus/hfi_parser.h b/drivers/media/platform/qcom/venus/hfi_parser.h
-index 5751d0140700cba3e11af36c9e5f572f70c728ca..8608f87325465b2aab3ec4dcab4144ce5eaf1853 100644
+index 5751d0140700..8608f8732546 100644
 --- a/drivers/media/platform/qcom/venus/hfi_parser.h
 +++ b/drivers/media/platform/qcom/venus/hfi_parser.h
 @@ -6,7 +6,7 @@
@@ -563,7 +563,7 @@ index 5751d0140700cba3e11af36c9e5f572f70c728ca..8608f87325465b2aab3ec4dcab4144ce
  #define WHICH_CAP_MIN	0
  #define WHICH_CAP_MAX	1
 diff --git a/drivers/media/platform/qcom/venus/vdec.c b/drivers/media/platform/qcom/venus/vdec.c
-index 3c29bb9162308e089ae526b662aa1f6ffb49fd2b..e6af772d27fd5a851bb6ed43434cbd5a84c8a37f 100644
+index 3c29bb916230..e6af772d27fd 100644
 --- a/drivers/media/platform/qcom/venus/vdec.c
 +++ b/drivers/media/platform/qcom/venus/vdec.c
 @@ -544,12 +544,112 @@ static int vdec_subscribe_event(struct v4l2_fh *fh,

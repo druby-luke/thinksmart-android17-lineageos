@@ -15,14 +15,14 @@ Base-commit: 1c1a919fd728c881e7ccaf3cf18a3cf3055e0429
 ---
  drivers/media/platform/qcom/venus/core.c |  1 +
  drivers/media/platform/qcom/venus/core.h |  1 +
- drivers/media/platform/qcom/venus/vdec.c | 30 ++++++++++++++++++++----------
+ drivers/media/platform/qcom/venus/vdec.c | 30 ++++++++++++++++--------
  3 files changed, 22 insertions(+), 10 deletions(-)
 
 diff --git a/drivers/media/platform/qcom/venus/core.c b/drivers/media/platform/qcom/venus/core.c
-index 67a728320c3f14830409f72ea073f72ab0e805d8..195e4322c6fb0f98af99ab0232dbc99246592f03 100644
+index cb02a9c973d3..20469342968a 100644
 --- a/drivers/media/platform/qcom/venus/core.c
 +++ b/drivers/media/platform/qcom/venus/core.c
-@@ -981,6 +981,7 @@ static const struct venus_resources msm8953_res = {
+@@ -1041,6 +1041,7 @@ static const struct venus_resources msm8953_res = {
  	.cp_nonpixel_size = 0x24800000,
  	.dma_mask = 0xddc00000 - 1,
  	.fwname = "venus.mdt", /* FIXME */
@@ -31,10 +31,10 @@ index 67a728320c3f14830409f72ea073f72ab0e805d8..195e4322c6fb0f98af99ab0232dbc992
  
  static const struct freq_tbl sc7180_freq_table[] = {
 diff --git a/drivers/media/platform/qcom/venus/core.h b/drivers/media/platform/qcom/venus/core.h
-index 9b704a0d1a6d7d9f61bb59156778590052834734..ad62f33a5301531a62c600b0c69af11d15ed6e3e 100644
+index a0dca1aa1bb4..f0cac5a72bd2 100644
 --- a/drivers/media/platform/qcom/venus/core.h
 +++ b/drivers/media/platform/qcom/venus/core.h
-@@ -112,6 +112,7 @@ struct venus_resources {
+@@ -116,6 +116,7 @@ struct venus_resources {
  	const char *enc_nodename;
  	const char *dec_nodename;
  	const struct firmware_version *min_fw;
@@ -43,7 +43,7 @@ index 9b704a0d1a6d7d9f61bb59156778590052834734..ad62f33a5301531a62c600b0c69af11d
  
  enum venus_fmt {
 diff --git a/drivers/media/platform/qcom/venus/vdec.c b/drivers/media/platform/qcom/venus/vdec.c
-index a6b68b3fee7cc0f0bb7973ab3cbcdeaba1d66f97..8899fba83fba4e21f9c644ca200fbd40a2d30ae6 100644
+index a6b68b3fee7c..8899fba83fba 100644
 --- a/drivers/media/platform/qcom/venus/vdec.c
 +++ b/drivers/media/platform/qcom/venus/vdec.c
 @@ -1319,7 +1319,8 @@ static int vdec_start_output(struct venus_inst *inst)

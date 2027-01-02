@@ -24,10 +24,10 @@ Signed-off-by: Isaac J. Manjarres <isaacmanjarres@google.com>
 
 ---
 diff --git a/mm/shmem.c b/mm/shmem.c
-index 848316eaa7f4fb84c6eb8304c3015978483f419c..371f41fd945fb8e56eed1d36d21201450b9bac09 100644
+index ada091a3a..27f8bf62b 100644
 --- a/mm/shmem.c
 +++ b/mm/shmem.c
-@@ -87,6 +87,10 @@ static struct vfsmount *shm_mnt __ro_after_init;
+@@ -88,6 +88,10 @@ static struct vfsmount *shm_mnt __ro_after_init;
  
  #include "internal.h"
  
@@ -38,7 +38,7 @@ index 848316eaa7f4fb84c6eb8304c3015978483f419c..371f41fd945fb8e56eed1d36d2120145
  #define VM_ACCT(size)    (PAGE_ALIGN(size) >> PAGE_SHIFT)
  
  /* Pretend that each entry is of this size in directory's i_size */
-@@ -5187,6 +5191,12 @@ static const struct file_operations shmem_file_operations = {
+@@ -5253,6 +5257,12 @@ static const struct file_operations shmem_file_operations = {
  	.fallocate	= shmem_fallocate,
  	.setlease	= generic_setlease,
  #endif
@@ -50,4 +50,4 @@ index 848316eaa7f4fb84c6eb8304c3015978483f419c..371f41fd945fb8e56eed1d36d2120145
 +#endif
  };
  
- static const struct inode_operations shmem_inode_operations = {
+ #ifdef CONFIG_TMPFS_POSIX_ACL

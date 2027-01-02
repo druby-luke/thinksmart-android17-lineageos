@@ -21,13 +21,15 @@ Origin: Local ThinkSmart View integration
 Source: https://github.com/isilweo/linux/commit/d57feaf4fe518acdcb2de9eb30a4e8363b7edfec
 Base-commit: 1c1a919fd728c881e7ccaf3cf18a3cf3055e0429
 ---
- drivers/media/platform/qcom/venus/vdec.c | 7 ++++++-
- 1 file changed, 6 insertions(+), 1 deletion(-)
+ drivers/media/platform/qcom/venus/vdec.c | 8 +++++++-
+ 1 file changed, 7 insertions(+), 1 deletion(-)
 
 diff --git a/drivers/media/platform/qcom/venus/vdec.c b/drivers/media/platform/qcom/venus/vdec.c
+index e6af772d27fd..a6b68b3fee7c 100644
 --- a/drivers/media/platform/qcom/venus/vdec.c
 +++ b/drivers/media/platform/qcom/venus/vdec.c
-@@ -1921,6 +1921,12 @@ static int vdec_close(struct file *file)
+@@ -1979,7 +1979,13 @@ static int vdec_close(struct file *file)
+ 
  	vdec_pm_get(inst);
  	vdec_eos_cancel(inst);
 -	cancel_work_sync(&inst->delayed_process_work);

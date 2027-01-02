@@ -8,21 +8,28 @@ and bounded reverse file RPCs used by signed OEM Fluence modules. Expose a
 root-only listener node with a fixed operation set; Android additionally
 restricts access to the listener daemon. Keep normal DSP signature checks.
 
-Release the caller's reference after an error or interruption, but keep
-DSP-owned buffers until a matching response or acknowledged release on
-the live channel. Serialize late responses with listener close.
+Release the caller's reference after an error, keep an interrupted call
+parked until close, and keep DSP-owned buffers until a matching response or
+acknowledged release on the live channel. When the channel goes away, wait
+until all context buffers are freed before the compute bank loses its IOMMU
+domain. Consume unmatched responses, since SMD would otherwise retry them
+forever. Serialize late responses with listener close.
+
+Take the per-user lock with interrupts off, since it nests inside the channel
+lock that the response interrupt takes, and hide the sysfs unbind.
 
 Source: local ThinkSmart View ADSP bring-up and Lenovo CD-18781Y 3.18
         adsprpc.c process release and context cleanup.
 Reference: https://github.com/salaman/tsv-lineage/issues/19
-Base-commit: 1c1a919fd728c881e7ccaf3cf18a3cf3055e0429
+Base-commit: 1c1a919fd728c881e7ccaf3cf18a3cf3055e0429 plus stable 7.3.11
+Assisted-by: Claude:claude-opus-5-6
 ---
- drivers/misc/fastrpc.c             | 396 +++++++++++++++++++++++++++----------
- drivers/misc/thinksmart-listener.h |  25 +++
- 2 files changed, 320 insertions(+), 101 deletions(-)
+ drivers/misc/fastrpc.c             | 556 +++++++++++++++++++++++++++----------
+ drivers/misc/thinksmart-listener.h |  25 ++
+ 2 files changed, 437 insertions(+), 144 deletions(-)
 
 diff --git a/drivers/misc/fastrpc.c b/drivers/misc/fastrpc.c
-index d4fac2c..348536e 100644
+index 3802b134a..0dab76094 100644
 --- a/drivers/misc/fastrpc.c
 +++ b/drivers/misc/fastrpc.c
 @@ -8,6 +8,7 @@
@@ -33,15 +40,16 @@ index d4fac2c..348536e 100644
  #include <linux/list.h>
  #include <linux/miscdevice.h>
  #include <linux/module.h>
-@@ -27,6 +28,7 @@
+@@ -27,6 +28,8 @@
  #include <linux/bitops.h>
  #include <linux/compiler.h>
  #include <linux/iopoll.h>
 +#include <linux/unaligned.h>
++#include <linux/wait.h>
  
  #define ADSP_DOMAIN_ID (0)
  #define MDSP_DOMAIN_ID (1)
-@@ -47,6 +49,7 @@
+@@ -47,6 +50,7 @@
   * in the IDL file or FastRPC framework.
   */
  #define FASTRPC_MAX_STATIC_HANDLE (20)
@@ -49,7 +57,7 @@ index d4fac2c..348536e 100644
  #define FASTRPC_CTXID_MASK GENMASK(15, 8)
  /* Sequence number occupies bits 63:16 of the ctxid / message context */
  #define FASTRPC_CTXID_SEQ_SHIFT	16
-@@ -108,6 +111,10 @@
+@@ -109,6 +113,10 @@
  
  #define FASTRPC_SCALARS(method, in, out) \
  		FASTRPC_BUILD_SCALARS(0, method, in, out, 0, 0)
@@ -60,23 +68,26 @@ index d4fac2c..348536e 100644
  
  #define FASTRPC_CREATE_PROCESS_NARGS	6
  #define FASTRPC_CREATE_STATIC_PROCESS_NARGS	3
-@@ -271,6 +278,7 @@ struct fastrpc_invoke_ctx {
+@@ -274,6 +282,7 @@ struct fastrpc_invoke_ctx {
  	u64 msg_sz;
  	/* work done status flag */
  	bool is_work_done;
 +	bool remote_pending;
  	/* process updates poll memory instead of glink response */
  	bool is_polled;
- 	struct kref refcount;
-@@ -309,6 +317,7 @@ struct fastrpc_channel_ctx {
+ 	/* set once put_work is queued; atomic as it's set from IRQ context */
+@@ -314,7 +323,10 @@ struct fastrpc_channel_ctx {
  	struct rpmsg_device *rpdev;
  	struct fastrpc_session_ctx session[FASTRPC_MAX_SESSIONS];
  	spinlock_t lock;
 +	struct mutex send_lock;
  	struct idr ctx_idr;
++	/* woken when a context has freed its DMA buffer and left ctx_idr */
++	wait_queue_head_t ctx_idle;
  	struct list_head users;
  	struct kref refcount;
-@@ -335,6 +344,13 @@ struct fastrpc_device {
+ 	/* Flag if dsp attributes are cached */
+@@ -343,6 +355,13 @@ struct fastrpc_device {
  };
  
  struct fastrpc_user {
@@ -90,7 +101,37 @@ index d4fac2c..348536e 100644
  	struct list_head user;
  	struct list_head maps;
  	struct list_head pending;
-@@ -518,6 +534,16 @@ static int fastrpc_buf_alloc(struct fastrpc_user *fl, struct device *dev,
+@@ -415,9 +434,9 @@ static void fastrpc_free_map(struct kref *ref)
+ 	}
+ 
+ 	if (map->fl) {
+-		spin_lock(&map->fl->lock);
++		spin_lock_irq(&map->fl->lock);
+ 		list_del(&map->node);
+-		spin_unlock(&map->fl->lock);
++		spin_unlock_irq(&map->fl->lock);
+ 		map->fl = NULL;
+ 	}
+ 
+@@ -450,7 +469,7 @@ static int fastrpc_map_lookup(struct fastrpc_user *fl, int fd,
+ 	if (IS_ERR(buf))
+ 		return PTR_ERR(buf);
+ 
+-	spin_lock(&fl->lock);
++	spin_lock_irq(&fl->lock);
+ 	list_for_each_entry(map, &fl->maps, node) {
+ 		if (map->fd != fd || map->buf != buf)
+ 			continue;
+@@ -465,7 +484,7 @@ static int fastrpc_map_lookup(struct fastrpc_user *fl, int fd,
+ 		ret = 0;
+ 		break;
+ 	}
+-	spin_unlock(&fl->lock);
++	spin_unlock_irq(&fl->lock);
+ 
+ 	dma_buf_put(buf);
+ 
+@@ -527,6 +546,16 @@ static int fastrpc_buf_alloc(struct fastrpc_user *fl, struct device *dev,
  
  	buf = *obuf;
  
@@ -107,7 +148,7 @@ index d4fac2c..348536e 100644
  	if (fl->sctx && fl->sctx->sid)
  		buf->dma_addr += fastrpc_sid_offset(fl->cctx, fl->sctx);
  
-@@ -539,6 +565,7 @@ static void fastrpc_channel_ctx_free(struct kref *ref)
+@@ -548,6 +577,7 @@ static void fastrpc_channel_ctx_free(struct kref *ref)
  	cctx = container_of(ref, struct fastrpc_channel_ctx, refcount);
  
  	idr_destroy(&cctx->ctx_idr);
@@ -115,16 +156,99 @@ index d4fac2c..348536e 100644
  	kfree(cctx);
  }
  
-@@ -576,6 +603,7 @@ static void fastrpc_user_free(struct kref *ref)
+@@ -586,6 +616,7 @@ static void fastrpc_user_free(struct kref *ref)
  		fastrpc_buf_free(buf);
  	}
  
 +	put_device(fl->sctx->dev);
- 	fastrpc_channel_ctx_put(fl->cctx);
+ 	fastrpc_channel_ctx_put(cctx);
  	mutex_destroy(&fl->mutex);
  	kfree(fl);
-@@ -639,6 +667,21 @@ static void fastrpc_context_put_wq(struct work_struct *work)
- 	fastrpc_context_put(ctx);
+@@ -614,10 +645,10 @@ static void fastrpc_context_free(struct kref *ref)
+ 	fl = ctx->fl;
+ 
+ 	/* list_del_init(), not list_del(): a concurrent drain may still check list_empty(). */
+-	spin_lock(&fl->lock);
++	spin_lock_irq(&fl->lock);
+ 	if (!list_empty(&ctx->node))
+ 		list_del_init(&ctx->node);
+-	spin_unlock(&fl->lock);
++	spin_unlock_irq(&fl->lock);
+ 
+ 	for (i = 0; i < ctx->nbufs; i++)
+ 		fastrpc_map_put(ctx->maps[i]);
+@@ -627,6 +658,7 @@ static void fastrpc_context_free(struct kref *ref)
+ 	spin_lock_irqsave(&cctx->lock, flags);
+ 	idr_remove(&cctx->ctx_idr, FIELD_GET(FASTRPC_CTXID_MASK, ctx->ctxid));
+ 	spin_unlock_irqrestore(&cctx->lock, flags);
++	wake_up(&cctx->ctx_idle);
+ 
+ 	kfree(ctx->maps);
+ 	kfree(ctx->olaps);
+@@ -669,9 +701,40 @@ static void fastrpc_context_schedule_put_work(struct fastrpc_invoke_ctx *ctx)
+ /* References held by ctx are left intact; only list membership changes. */
+ static void fastrpc_context_save_interrupted(struct fastrpc_invoke_ctx *ctx)
+ {
+-	spin_lock(&ctx->fl->lock);
+-	list_move_tail(&ctx->node, &ctx->fl->interrupted);
+-	spin_unlock(&ctx->fl->lock);
++	struct fastrpc_user *fl = ctx->fl;
++	bool park;
++
++	/*
++	 * fastrpc_rpmsg_remove() clears rpdev before it drains this list under
++	 * fl->lock, so a context is either parked in time or released here.
++	 */
++	spin_lock_irq(&fl->lock);
++	park = READ_ONCE(ctx->cctx->rpdev);
++	if (park)
++		list_move_tail(&ctx->node, &fl->interrupted);
++	spin_unlock_irq(&fl->lock);
++
++	if (!park)
++		fastrpc_context_put(ctx);
++}
++
++/*
++ * Take one parked context; the caller then owns its invoker reference. It
++ * stays linked on fl->pending so that a later SSR still finds it.
++ */
++static struct fastrpc_invoke_ctx *fastrpc_context_unpark(struct fastrpc_user *fl)
++{
++	struct fastrpc_invoke_ctx *ctx;
++	unsigned long flags;
++
++	spin_lock_irqsave(&fl->lock, flags);
++	ctx = list_first_entry_or_null(&fl->interrupted,
++				       struct fastrpc_invoke_ctx, node);
++	if (ctx)
++		list_move_tail(&ctx->node, &fl->pending);
++	spin_unlock_irqrestore(&fl->lock, flags);
++
++	return ctx;
+ }
+ 
+ /* Matches on handle+sc, not sc alone, to avoid resuming an unrelated call. */
+@@ -680,7 +743,7 @@ static struct fastrpc_invoke_ctx *fastrpc_context_restore_interrupted(struct fas
+ {
+ 	struct fastrpc_invoke_ctx *ctx = NULL, *ictx;
+ 
+-	spin_lock(&fl->lock);
++	spin_lock_irq(&fl->lock);
+ 	list_for_each_entry(ictx, &fl->interrupted, node) {
+ 		if (ictx->pid == current->pid && ictx->handle == handle &&
+ 		    ictx->sc == sc) {
+@@ -692,7 +755,7 @@ static struct fastrpc_invoke_ctx *fastrpc_context_restore_interrupted(struct fas
+ 			break;
+ 		}
+ 	}
+-	spin_unlock(&fl->lock);
++	spin_unlock_irq(&fl->lock);
+ 
+ 	if (ctx)
+ 		fastrpc_context_put(ctx);
+@@ -700,6 +763,21 @@ static struct fastrpc_invoke_ctx *fastrpc_context_restore_interrupted(struct fas
+ 	return ctx;
  }
  
 +static void fastrpc_retire_invoke(struct fastrpc_invoke_ctx *ctx, int retval)
@@ -138,14 +262,58 @@ index d4fac2c..348536e 100644
 +	ctx->retval = retval;
 +	ctx->is_work_done = true;
 +	complete(&ctx->work);
-+	/* Free the send reference in process context. */
-+	schedule_work(&ctx->put_work);
++	/* Free the send reference in process context, at most once. */
++	fastrpc_context_schedule_put_work(ctx);
 +}
 +
  #define CMP(aa, bb) ((aa) == (bb) ? 0 : (aa) < (bb) ? -1 : 1)
  static int olaps_cmp(const void *a, const void *b)
  {
-@@ -1258,13 +1301,14 @@ static int fastrpc_invoke_send(struct fastrpc_session_ctx *sctx,
+@@ -806,11 +884,17 @@ static struct fastrpc_invoke_ctx *fastrpc_context_alloc(
+ 	init_completion(&ctx->work);
+ 	INIT_WORK(&ctx->put_work, fastrpc_context_put_wq);
+ 
+-	spin_lock(&user->lock);
++	spin_lock_irq(&user->lock);
+ 	list_add_tail(&ctx->node, &user->pending);
+-	spin_unlock(&user->lock);
++	spin_unlock_irq(&user->lock);
+ 
+ 	spin_lock_irqsave(&cctx->lock, flags);
++	/* fastrpc_rpmsg_remove() waits for ctx_idr to drain, do not refill it. */
++	if (!cctx->rpdev) {
++		spin_unlock_irqrestore(&cctx->lock, flags);
++		ret = -EPIPE;
++		goto err_idr;
++	}
+ 	ret = idr_alloc_cyclic(&cctx->ctx_idr, ctx, 1,
+ 			       FASTRPC_CTX_MAX, GFP_ATOMIC);
+ 	if (ret < 0) {
+@@ -826,9 +910,9 @@ static struct fastrpc_invoke_ctx *fastrpc_context_alloc(
+ 
+ 	return ctx;
+ err_idr:
+-	spin_lock(&user->lock);
++	spin_lock_irq(&user->lock);
+ 	list_del(&ctx->node);
+-	spin_unlock(&user->lock);
++	spin_unlock_irq(&user->lock);
+ 	fastrpc_user_put(user);
+ 	fastrpc_channel_ctx_put(cctx);
+ 	kfree(ctx->maps);
+@@ -1025,9 +1109,9 @@ static int fastrpc_map_attach(struct fastrpc_user *fl, int fd,
+ 			goto get_err;
+ 		}
+ 	}
+-	spin_lock(&fl->lock);
++	spin_lock_irq(&fl->lock);
+ 	list_add_tail(&map->node, &fl->maps);
+-	spin_unlock(&fl->lock);
++	spin_unlock_irq(&fl->lock);
+ 	*ppmap = map;
+ 
+ 	return 0;
+@@ -1351,13 +1435,14 @@ static int fastrpc_invoke_send(struct fastrpc_session_ctx *sctx,
  	struct fastrpc_channel_ctx *cctx;
  	struct fastrpc_user *fl = ctx->fl;
  	struct fastrpc_msg *msg = &ctx->msg;
@@ -161,7 +329,7 @@ index d4fac2c..348536e 100644
  		msg->client_id = 0;
  
  	msg->ctx = ctx->ctxid | fl->pd;
-@@ -1272,12 +1316,26 @@ static int fastrpc_invoke_send(struct fastrpc_session_ctx *sctx,
+@@ -1365,12 +1450,26 @@ static int fastrpc_invoke_send(struct fastrpc_session_ctx *sctx,
  	msg->sc = ctx->sc;
  	msg->addr = ctx->buf ? ctx->buf->dma_addr : 0;
  	msg->size = roundup(ctx->msg_sz, PAGE_SIZE);
@@ -191,16 +359,16 @@ index d4fac2c..348536e 100644
  
  	return ret;
  
-@@ -1354,13 +1412,18 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
+@@ -1446,12 +1545,18 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
+ 				   struct fastrpc_invoke_args *args)
  {
  	struct fastrpc_invoke_ctx *ctx = NULL;
- 	struct fastrpc_buf *buf, *b;
 +	bool observe = handle == TSV_ADSP_LISTENER_HANDLE &&
 +		       sc == TSV_ADSP_LISTENER_NEXT;
 +	bool lookup = handle == 0 && sc == TSV_ADSP_DEFAULT_LOOKUP;
 +	u64 reply_offset[2];
 +	unsigned int i, nr_reply = observe ? 2 : lookup ? 1 : 0;
- 
++
  	int err = 0;
  
  	if (!fl->sctx)
@@ -211,7 +379,7 @@ index d4fac2c..348536e 100644
  		return -EPIPE;
  
  	if (handle == FASTRPC_INIT_HANDLE && !kernel) {
-@@ -1372,17 +1435,27 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
+@@ -1469,19 +1574,30 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
  	if (IS_ERR(ctx))
  		return PTR_ERR(ctx);
  
@@ -237,24 +405,33 @@ index d4fac2c..348536e 100644
  	dma_wmb();
  	/* Send invoke buffer to remote dsp */
  	err = fastrpc_invoke_send(fl->sctx, ctx, kernel, handle);
- 	if (err)
- 		goto bail;
--
- 	/*
- 	 * Set message context as polled if the call is for a user PD
- 	 * dynamic module and user has enabled poll mode.
-@@ -1390,32 +1463,35 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
- 	if (handle > FASTRPC_MAX_STATIC_HANDLE && fl->pd == USER_PD && fl->poll_mode)
+ 	if (err) {
+ 		/* Never sent, so not safe to park and resume like bail: does. */
+-		spin_lock(&fl->lock);
++		spin_lock_irq(&fl->lock);
+ 		list_del_init(&ctx->node);
+-		spin_unlock(&fl->lock);
++		spin_unlock_irq(&fl->lock);
+ 		fastrpc_context_put(ctx);
+ 		dev_dbg(fl->sctx->dev, "Error: Invoke Failed %d\n", err);
+ 		return err;
+@@ -1495,7 +1611,8 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
  		ctx->is_polled = true;
  
+ wait:
 -	err = fastrpc_wait_for_completion(ctx, kernel);
 +	/* An idle listener is not a timed-out DSP call. */
 +	err = fastrpc_wait_for_completion(ctx, kernel && !observe);
-+	if (err)
-+		goto bail;
-+	err = ctx->retval;
+ 	if (err == -ETIMEDOUT)
+ 		dev_warn(fl->sctx->dev,
+ 			 "fastrpc_invoke: TIMEOUT ctxid=0x%llx handle=0x%x nscalars=%d\n",
+@@ -1506,18 +1623,23 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
+ 			ctx->ctxid, handle, ctx->nscalars);
  	if (err)
  		goto bail;
++	err = ctx->retval;
++	if (err)
++		goto bail;
  
  	/* make sure that all memory writes by DSP are seen by CPU */
  	dma_rmb();
@@ -279,24 +456,20 @@ index d4fac2c..348536e 100644
 +	}
  
  bail:
--	if (err != -ERESTARTSYS && err != -ETIMEDOUT) {
--		/* We are done with this compute context */
+ 	if (err == -ERESTARTSYS) {
+@@ -1526,9 +1648,9 @@ static int fastrpc_internal_invoke(struct fastrpc_user *fl,  u32 kernel,
+ 		/* Leave linked: a late DSP answer or notify_users() still needs to reach it. */
+ 		fastrpc_context_put(ctx);
+ 	} else {
 -		spin_lock(&fl->lock);
--		list_del(&ctx->node);
++		spin_lock_irq(&fl->lock);
+ 		list_del_init(&ctx->node);
 -		spin_unlock(&fl->lock);
--		fastrpc_context_put(ctx);
--	}
-+	spin_lock(&fl->lock);
-+	list_del(&ctx->node);
-+	spin_unlock(&fl->lock);
-+	fastrpc_context_put(ctx);
++		spin_unlock_irq(&fl->lock);
+ 		fastrpc_context_put(ctx);
+ 	}
  
--	if (err == -ERESTARTSYS) {
-+	if (!observe && err == -ERESTARTSYS) {
- 		spin_lock(&fl->lock);
- 		list_for_each_entry_safe(buf, b, &fl->mmaps, node) {
- 			list_del(&buf->node);
-@@ -1698,8 +1774,9 @@ static struct fastrpc_session_ctx *fastrpc_session_alloc(
+@@ -1791,8 +1913,9 @@ static struct fastrpc_session_ctx *fastrpc_session_alloc(
  		if (!cctx->session[i].used && cctx->session[i].valid) {
  			cctx->session[i].used = true;
  			session = &cctx->session[i];
@@ -308,33 +481,28 @@ index d4fac2c..348536e 100644
  			break;
  		}
  	}
-@@ -1734,13 +1811,40 @@ static int fastrpc_release_current_dsp_process(struct fastrpc_user *fl)
+@@ -1827,14 +1950,44 @@ static int fastrpc_release_current_dsp_process(struct fastrpc_user *fl)
  				       sc, &args[0]);
  }
  
 +static void fastrpc_release_listener_invokes(struct fastrpc_user *fl)
 +{
 +	struct fastrpc_channel_ctx *cctx = fl->cctx;
-+	struct fastrpc_invoke_ctx *ctx, *next;
-+	LIST_HEAD(retired);
++	struct fastrpc_invoke_ctx *ctx;
 +	int id;
 +
 +	guard(mutex)(&cctx->send_lock);
 +	if (!cctx->rpdev)
 +		return;
 +
-+	/* RELEASE was acknowledged; the closed file has no more waiters. */
++	/* RELEASE was acknowledged, the DSP is done with these buffers. */
 +	scoped_guard(spinlock_irqsave, &cctx->lock) {
 +		idr_for_each_entry(&cctx->ctx_idr, ctx, id) {
 +			if (ctx->fl == fl && ctx->remote_pending) {
 +				ctx->remote_pending = false;
-+				list_add_tail(&ctx->node, &retired);
++				fastrpc_context_schedule_put_work(ctx);
 +			}
 +		}
-+	}
-+	list_for_each_entry_safe(ctx, next, &retired, node) {
-+		list_del(&ctx->node);
-+		fastrpc_context_put(ctx);
 +	}
 +}
 +
@@ -342,15 +510,44 @@ index d4fac2c..348536e 100644
  {
  	struct fastrpc_user *fl = (struct fastrpc_user *)file->private_data;
  	struct fastrpc_channel_ctx *cctx = fl->cctx;
- 	unsigned long flags;
+-	struct fastrpc_invoke_ctx *ctx, *n;
++	struct fastrpc_invoke_ctx *ctx;
+ 	int release_err;
  
--	fastrpc_release_current_dsp_process(fl);
-+	if (fl->listener_attached && !fastrpc_release_current_dsp_process(fl))
-+		fastrpc_release_listener_invokes(fl);
+-	release_err = fastrpc_release_current_dsp_process(fl);
++	/*
++	 * Only an attached listener has a DSP process to release. Without an
++	 * acknowledged release the DSP keeps its references.
++	 */
++	release_err = -ENOTCONN;
++	if (fl->listener_attached) {
++		release_err = fastrpc_release_current_dsp_process(fl);
++		if (!release_err)
++			fastrpc_release_listener_invokes(fl);
++	}
  
- 	spin_lock_irqsave(&cctx->lock, flags);
- 	list_del(&fl->user);
-@@ -1764,6 +1868,9 @@ static int fastrpc_device_open(struct inode *inode, struct file *filp)
+ 	/*
+ 	 * Drop the invoker ref unconditionally: no retry can arrive once the
+@@ -1842,17 +1995,11 @@ static int fastrpc_device_release(struct inode *inode, struct file *file)
+ 	 * done with the process; otherwise leave ctx linked so a real answer
+ 	 * or a later SSR can still release it.
+ 	 */
+-	spin_lock(&fl->lock);
+-	list_for_each_entry_safe(ctx, n, &fl->interrupted, node) {
+-		ctx->retval = -EPIPE;
+-		complete(&ctx->work);
+-		spin_unlock(&fl->lock);
++	while ((ctx = fastrpc_context_unpark(fl))) {
+ 		if (!release_err)
+ 			fastrpc_context_schedule_put_work(ctx);
+ 		fastrpc_context_put(ctx);
+-		spin_lock(&fl->lock);
+ 	}
+-	spin_unlock(&fl->lock);
+ 
+ 	fastrpc_session_free(cctx, fl->sctx);
+ 	file->private_data = NULL;
+@@ -1872,6 +2019,9 @@ static int fastrpc_device_open(struct inode *inode, struct file *filp)
  	fdevice = miscdev_to_fdevice(filp->private_data);
  	cctx = fdevice->cctx;
  
@@ -360,7 +557,7 @@ index d4fac2c..348536e 100644
  	fl = kzalloc_obj(*fl);
  	if (!fl)
  		return -ENOMEM;
-@@ -1783,7 +1890,7 @@ static int fastrpc_device_open(struct inode *inode, struct file *filp)
+@@ -1892,7 +2042,7 @@ static int fastrpc_device_open(struct inode *inode, struct file *filp)
  
  	fl->sctx = fastrpc_session_alloc(fl);
  	if (!fl->sctx) {
@@ -369,7 +566,7 @@ index d4fac2c..348536e 100644
  		mutex_destroy(&fl->mutex);
  		kfree(fl);
  		fastrpc_channel_ctx_put(cctx);
-@@ -1855,33 +1962,122 @@ static int fastrpc_init_attach(struct fastrpc_user *fl, int pd)
+@@ -1964,33 +2114,122 @@ static int fastrpc_init_attach(struct fastrpc_user *fl, int pd)
  				       sc, &args[0]);
  }
  
@@ -493,13 +690,13 @@ index d4fac2c..348536e 100644
 -	kfree(args);
 +	if (inv.handle != TSV_ADSP_LISTENER_HANDLE)
 +		return -EPERM;
- 
++
 +	if (inv.sc == TSV_ADSP_LISTENER_NEXT) {
 +		if (!fl->listener_default_registered || fl->listener_failed || !inv.args)
 +			return -EPERM;
 +		return tsv_adsp_exchange(fl, u64_to_user_ptr(inv.args));
 +	}
-+
+ 
 +	if (inv.args || fl->listener_initialized || inv.sc != FASTRPC_SCALARS(3, 0, 0))
 +		return -EPERM;
 +	err = fastrpc_internal_invoke(fl, true, inv.handle, inv.sc, NULL);
@@ -507,7 +704,67 @@ index d4fac2c..348536e 100644
  	return err;
  }
  
-@@ -2311,12 +2507,23 @@ static long fastrpc_device_ioctl(struct file *file, unsigned int cmd,
+@@ -2154,7 +2393,7 @@ static int fastrpc_req_munmap(struct fastrpc_user *fl, char __user *argp)
+ 	if (copy_from_user(&req, argp, sizeof(req)))
+ 		return -EFAULT;
+ 
+-	spin_lock(&fl->lock);
++	spin_lock_irq(&fl->lock);
+ 	list_for_each_entry_safe(iter, b, &fl->mmaps, node) {
+ 		if ((iter->raddr == req.vaddrout) && (iter->size == req.size)) {
+ 			list_del(&iter->node);
+@@ -2162,7 +2401,7 @@ static int fastrpc_req_munmap(struct fastrpc_user *fl, char __user *argp)
+ 			break;
+ 		}
+ 	}
+-	spin_unlock(&fl->lock);
++	spin_unlock_irq(&fl->lock);
+ 
+ 	if (!buf) {
+ 		dev_err(dev, "mmap\t\tpt 0x%09llx [len 0x%08llx] not in list\n",
+@@ -2172,9 +2411,9 @@ static int fastrpc_req_munmap(struct fastrpc_user *fl, char __user *argp)
+ 
+ 	err = fastrpc_req_munmap_impl(fl, buf);
+ 	if (err) {
+-		spin_lock(&fl->lock);
++		spin_lock_irq(&fl->lock);
+ 		list_add_tail(&buf->node, &fl->mmaps);
+-		spin_unlock(&fl->lock);
++		spin_unlock_irq(&fl->lock);
+ 	}
+ 
+ 	return err;
+@@ -2245,9 +2484,9 @@ static int fastrpc_req_mmap(struct fastrpc_user *fl, char __user *argp)
+ 	/* let the client know the address to use */
+ 	req.vaddrout = rsp_msg.vaddr;
+ 
+-	spin_lock(&fl->lock);
++	spin_lock_irq(&fl->lock);
+ 	list_add_tail(&buf->node, &fl->mmaps);
+-	spin_unlock(&fl->lock);
++	spin_unlock_irq(&fl->lock);
+ 
+ 	if (copy_to_user((void __user *)argp, &req, sizeof(req))) {
+ 		err = -EFAULT;
+@@ -2274,7 +2513,7 @@ static int fastrpc_req_mem_unmap_impl(struct fastrpc_user *fl, struct fastrpc_me
+ 	u32 sc;
+ 	struct device *dev = fl->sctx->dev;
+ 
+-	spin_lock(&fl->lock);
++	spin_lock_irq(&fl->lock);
+ 	list_for_each_entry_safe(iter, m, &fl->maps, node) {
+ 		if ((req->fd < 0 || iter->fd == req->fd) && (iter->raddr == req->vaddr)) {
+ 			map = iter;
+@@ -2282,7 +2521,7 @@ static int fastrpc_req_mem_unmap_impl(struct fastrpc_user *fl, struct fastrpc_me
+ 		}
+ 	}
+ 
+-	spin_unlock(&fl->lock);
++	spin_unlock_irq(&fl->lock);
+ 
+ 	if (!map) {
+ 		dev_err(dev, "map not in list\n");
+@@ -2403,12 +2642,23 @@ static long fastrpc_device_ioctl(struct file *file, unsigned int cmd,
  	char __user *argp = (char __user *)arg;
  	int err;
  
@@ -531,7 +788,7 @@ index d4fac2c..348536e 100644
  		break;
  	case FASTRPC_IOCTL_INIT_ATTACH_SNS:
  		err = fastrpc_init_attach(fl, SENSORS_PD);
-@@ -2353,6 +2560,8 @@ static long fastrpc_device_ioctl(struct file *file, unsigned int cmd,
+@@ -2445,6 +2695,8 @@ static long fastrpc_device_ioctl(struct file *file, unsigned int cmd,
  		break;
  	}
  
@@ -540,7 +797,7 @@ index d4fac2c..348536e 100644
  	return err;
  }
  
-@@ -2368,6 +2577,7 @@ static int fastrpc_cb_probe(struct platform_device *pdev)
+@@ -2460,6 +2712,7 @@ static int fastrpc_cb_probe(struct platform_device *pdev)
  	struct fastrpc_channel_ctx *cctx;
  	struct fastrpc_session_ctx *sess;
  	struct device *dev = &pdev->dev;
@@ -548,7 +805,7 @@ index d4fac2c..348536e 100644
  	int i, sessions = 0;
  	unsigned long flags;
  	u32 dma_bits;
-@@ -2382,6 +2592,13 @@ static int fastrpc_cb_probe(struct platform_device *pdev)
+@@ -2474,6 +2727,13 @@ static int fastrpc_cb_probe(struct platform_device *pdev)
  	if (of_property_read_u32(dev->of_node, "reg", &sid))
  		dev_info(dev, "FastRPC Session ID not specified in DT\n");
  
@@ -562,7 +819,7 @@ index d4fac2c..348536e 100644
  	spin_lock_irqsave(&cctx->lock, flags);
  	if (cctx->sesscount >= FASTRPC_MAX_SESSIONS) {
  		spin_unlock_irqrestore(&cctx->lock, flags);
-@@ -2452,7 +2669,7 @@ static struct platform_driver fastrpc_cb_driver = {
+@@ -2544,7 +2804,7 @@ static struct platform_driver fastrpc_cb_driver = {
  };
  
  static int fastrpc_device_register(struct device *dev, struct fastrpc_channel_ctx *cctx,
@@ -571,7 +828,7 @@ index d4fac2c..348536e 100644
  {
  	struct fastrpc_device *fdev;
  	int err;
-@@ -2464,11 +2681,10 @@ static int fastrpc_device_register(struct device *dev, struct fastrpc_channel_ct
+@@ -2556,11 +2816,10 @@ static int fastrpc_device_register(struct device *dev, struct fastrpc_channel_ct
  	fdev->secure = is_secured;
  	fdev->cctx = cctx;
  	fdev->miscdev.minor = MISC_DYNAMIC_MINOR;
@@ -586,13 +843,43 @@ index d4fac2c..348536e 100644
  
  	err = misc_register(&fdev->miscdev);
  	if (!err) {
-@@ -2539,10 +2755,14 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+@@ -2669,20 +2928,15 @@ static void fastrpc_notify_users(struct fastrpc_user *user)
+ 	struct fastrpc_invoke_ctx *ctx;
+ 
+ 	spin_lock(&user->lock);
+-	list_for_each_entry(ctx, &user->pending, node) {
+-		ctx->retval = -EPIPE;
+-		complete(&ctx->work);
+-		fastrpc_context_schedule_put_work(ctx);
+-	}
++	list_for_each_entry(ctx, &user->pending, node)
++		fastrpc_retire_invoke(ctx, -EPIPE);
+ 	/*
+-	 * Invoker ref for a parked context is released by fastrpc_user_free()
+-	 * or fastrpc_device_release(); this only drops the worker ref.
++	 * Invoker ref for a parked context is released by
++	 * fastrpc_drain_contexts() or fastrpc_device_release(); this only
++	 * drops the worker ref.
+ 	 */
+-	list_for_each_entry(ctx, &user->interrupted, node) {
+-		ctx->retval = -EPIPE;
+-		complete(&ctx->work);
+-		fastrpc_context_schedule_put_work(ctx);
+-	}
++	list_for_each_entry(ctx, &user->interrupted, node)
++		fastrpc_retire_invoke(ctx, -EPIPE);
+ 	spin_unlock(&user->lock);
+ }
+ 
+@@ -2692,12 +2946,16 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
  	struct fastrpc_channel_ctx *data;
  	int i, err, domain_id = -1, vmcount;
  	const char *domain;
 -	bool secure_dsp;
  	unsigned int vmids[FASTRPC_MAX_VMIDS];
  	const struct fastrpc_soc_data *soc_data;
+ 	struct fastrpc_user *user;
+ 	unsigned long flags;
  
 +	if (!of_machine_is_compatible("lenovo,cd-18781y") ||
 +	    strcmp(rpdev->id.name, "fastrpcsmd-apps-dsp") ||
@@ -602,7 +889,7 @@ index d4fac2c..348536e 100644
  	soc_data = device_get_match_data(rdev);
  
  	err = of_property_read_string(rdev->of_node, "label", &domain);
-@@ -2553,7 +2773,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+@@ -2708,7 +2966,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
  
  	domain_id = fastrpc_get_domain_id(domain);
  
@@ -611,9 +898,9 @@ index d4fac2c..348536e 100644
  		dev_info(rdev, "FastRPC Domain %s not supported\n", domain);
  		return -EINVAL;
  	}
-@@ -2596,39 +2816,11 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
- 
- 	}
+@@ -2739,8 +2997,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+ 	if (err)
+ 		goto err_free_data;
  
 -	secure_dsp = !(of_property_read_bool(rdev->of_node, "qcom,non-secure-domain"));
 -	data->secure = secure_dsp;
@@ -621,7 +908,21 @@ index d4fac2c..348536e 100644
  	data->soc_data = soc_data;
  	data->poll_mode_supported = soc_data->poll_mode_supported ||
  		of_machine_get_match(fastrpc_poll_supported_machines);
+@@ -2752,50 +3009,24 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+ 	dma_set_mask_and_coherent(rdev, DMA_BIT_MASK(32));
+ 	INIT_LIST_HEAD(&data->users);
+ 	spin_lock_init(&data->lock);
++	mutex_init(&data->send_lock);
+ 	idr_init(&data->ctx_idr);
++	init_waitqueue_head(&data->ctx_idle);
+ 	data->domain_id = domain_id;
+ 	data->rpdev = rpdev;
+ 	dev_set_drvdata(&rpdev->dev, data);
  
+ 	err = of_platform_populate(rdev->of_node, NULL, NULL, rdev);
+ 	if (err)
+-		goto err_free_data;
+-
 -	switch (domain_id) {
 -	case ADSP_DOMAIN_ID:
 -	case MDSP_DOMAIN_ID:
@@ -630,7 +931,7 @@ index d4fac2c..348536e 100644
 -		data->unsigned_support = false;
 -		err = fastrpc_device_register(rdev, data, secure_dsp, domain);
 -		if (err)
--			goto err_free_data;
+-			goto err_depopulate;
 -		break;
 -	case CDSP_DOMAIN_ID:
 -	case GDSP_DOMAIN_ID:
@@ -638,39 +939,20 @@ index d4fac2c..348536e 100644
 -		/* Create both device nodes so that we can allow both Signed and Unsigned PD */
 -		err = fastrpc_device_register(rdev, data, true, domain);
 -		if (err)
--			goto err_free_data;
--
+-			goto err_depopulate;
++		goto err_depopulate;
+ 
 -		err = fastrpc_device_register(rdev, data, false, domain);
 -		if (err)
 -			goto err_deregister_fdev;
 -		break;
 -	default:
 -		err = -EINVAL;
--		goto err_free_data;
--	}
--
- 	kref_init(&data->refcount);
- 	atomic_set(&data->ctx_seq, 0);
- 
-@@ -2637,6 +2829,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
- 	INIT_LIST_HEAD(&data->users);
- 	INIT_LIST_HEAD(&data->invoke_interrupted_mmaps);
- 	spin_lock_init(&data->lock);
-+	mutex_init(&data->send_lock);
- 	idr_init(&data->ctx_idr);
- 	data->domain_id = domain_id;
- 	data->rpdev = rpdev;
-@@ -2644,15 +2837,20 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
- 
- 	err = of_platform_populate(rdev->of_node, NULL, NULL, rdev);
- 	if (err)
--		goto err_deregister_fdev;
-+		goto err_depopulate;
-+
 +	/* Publish the listener only after its translated context is initialized. */
 +	err = fastrpc_device_register(rdev, data, true);
 +	if (err)
-+		goto err_depopulate;
+ 		goto err_depopulate;
+-	}
  
  	return 0;
  
@@ -679,25 +961,63 @@ index d4fac2c..348536e 100644
 -		misc_deregister(&data->fdevice->miscdev);
 -	if (data->secure_fdevice)
 -		misc_deregister(&data->secure_fdevice->miscdev);
-+err_depopulate:
-+	of_platform_depopulate(rdev);
+-
+ err_depopulate:
+ 	/*
+ 	 * A registered device node may already have been opened, so a user
+@@ -2809,6 +3040,7 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+ 	spin_unlock_irqrestore(&data->lock, flags);
+ 
+ 	of_platform_depopulate(rdev);
 +	dev_set_drvdata(rdev, NULL);
-+	fastrpc_channel_ctx_put(data);
-+	return err;
+ 	fastrpc_channel_ctx_put(data);
+ 	return err;
  
- err_free_data:
- 	kfree(data);
-@@ -2665,6 +2863,8 @@ static void fastrpc_notify_users(struct fastrpc_user *user)
+@@ -2817,6 +3049,42 @@ static int fastrpc_rpmsg_probe(struct rpmsg_device *rpdev)
+ 	return err;
+ }
  
- 	spin_lock(&user->lock);
- 	list_for_each_entry(ctx, &user->pending, node) {
-+		if (!ctx->remote_pending)
-+			continue;
- 		ctx->retval = -EPIPE;
- 		complete(&ctx->work);
- 	}
-@@ -2679,11 +2879,13 @@ static void fastrpc_rpmsg_remove(struct rpmsg_device *rpdev)
- 	unsigned long flags;
++static struct fastrpc_invoke_ctx *fastrpc_channel_unpark(struct fastrpc_channel_ctx *cctx)
++{
++	struct fastrpc_invoke_ctx *ctx;
++	struct fastrpc_user *user;
++
++	guard(spinlock_irqsave)(&cctx->lock);
++	list_for_each_entry(user, &cctx->users, user) {
++		ctx = fastrpc_context_unpark(user);
++		if (ctx)
++			return ctx;
++	}
++
++	return NULL;
++}
++
++static bool fastrpc_contexts_idle(struct fastrpc_channel_ctx *cctx)
++{
++	guard(spinlock_irqsave)(&cctx->lock);
++	return idr_is_empty(&cctx->ctx_idr);
++}
++
++/*
++ * The context buffers are mapped through the compute bank device. Wait until
++ * they are freed before that device loses its IOMMU domain. rpdev is NULL and
++ * all users are notified, so no context can be added, sent or parked any more.
++ */
++static void fastrpc_drain_contexts(struct fastrpc_channel_ctx *cctx)
++{
++	struct fastrpc_invoke_ctx *ctx;
++
++	while ((ctx = fastrpc_channel_unpark(cctx)))
++		fastrpc_context_put(ctx);
++
++	wait_event(cctx->ctx_idle, fastrpc_contexts_idle(cctx));
++}
++
+ static void fastrpc_rpmsg_remove(struct rpmsg_device *rpdev)
+ {
+ 	struct fastrpc_channel_ctx *cctx = dev_get_drvdata(&rpdev->dev);
+@@ -2830,11 +3098,15 @@ static void fastrpc_rpmsg_remove(struct rpmsg_device *rpdev)
+ 		misc_deregister(&cctx->secure_fdevice->miscdev);
  
  	/* No invocations past this point */
 +	mutex_lock(&cctx->send_lock);
@@ -708,18 +1028,29 @@ index d4fac2c..348536e 100644
  		fastrpc_notify_users(user);
  	spin_unlock_irqrestore(&cctx->lock, flags);
 +	mutex_unlock(&cctx->send_lock);
++
++	fastrpc_drain_contexts(cctx);
  
- 	if (cctx->fdevice)
- 		misc_deregister(&cctx->fdevice->miscdev);
-@@ -2708,7 +2910,6 @@ static int fastrpc_rpmsg_callback(struct rpmsg_device *rpdev, void *data,
+ 	if (cctx->remote_heap_size && cctx->vmcount) {
+ 		u64 src_perms = 0;
+@@ -2867,11 +3139,13 @@ static int fastrpc_rpmsg_callback(struct rpmsg_device *rpdev, void *data,
  	struct fastrpc_channel_ctx *cctx = dev_get_drvdata(&rpdev->dev);
  	struct fastrpc_invoke_rsp *rsp = data;
  	struct fastrpc_invoke_ctx *ctx;
 -	unsigned long flags;
  	unsigned long ctxid;
  
- 	if (len < sizeof(*rsp))
-@@ -2727,9 +2928,11 @@ static int fastrpc_rpmsg_callback(struct rpmsg_device *rpdev, void *data,
+-	if (len < sizeof(*rsp))
+-		return -EINVAL;
++	/* SMD keeps a packet queued on an error, which would block the channel. */
++	if (len < sizeof(*rsp)) {
++		dev_err_ratelimited(&rpdev->dev, "Short response: %d bytes\n", len);
++		return 0;
++	}
+ 
+ 	if (!cctx)
+ 		return -ENODEV;
+@@ -2886,13 +3160,15 @@ static int fastrpc_rpmsg_callback(struct rpmsg_device *rpdev, void *data,
  
  	ctxid = FIELD_GET(FASTRPC_CTXID_MASK, rsp->ctx);
  
@@ -732,8 +1063,14 @@ index d4fac2c..348536e 100644
 -	spin_unlock_irqrestore(&cctx->lock, flags);
  
  	if (!ctx) {
- 		dev_err(&rpdev->dev, "No context ID matches response\n");
-@@ -2753,16 +2956,7 @@ static int fastrpc_rpmsg_callback(struct rpmsg_device *rpdev, void *data,
+-		dev_err(&rpdev->dev, "No context ID matches response\n");
+-		return -ENOENT;
++		dev_err_ratelimited(&rpdev->dev, "No context ID matches response\n");
++		return 0;
+ 	}
+ 
+ 	/*
+@@ -2912,16 +3188,7 @@ static int fastrpc_rpmsg_callback(struct rpmsg_device *rpdev, void *data,
  		return 0;
  	}
  
@@ -742,18 +1079,26 @@ index d4fac2c..348536e 100644
 -	complete(&ctx->work);
 -
 -	/*
--	 * The DMA buffer associated with the context cannot be freed in
--	 * interrupt context so schedule it through a worker thread to
--	 * avoid a kernel BUG.
+-	 * Can't free the DMA buffer in interrupt context; defer to a
+-	 * worker. Guarded: notify_users()/device_release() may also be
+-	 * racing to schedule this for the same ctx.
 -	 */
--	schedule_work(&ctx->put_work);
+-	fastrpc_context_schedule_put_work(ctx);
 +	fastrpc_retire_invoke(ctx, rsp->retval);
  
  	return 0;
  }
+@@ -2940,6 +3207,7 @@ static struct rpmsg_driver fastrpc_driver = {
+ 	.drv = {
+ 		.name = "qcom,fastrpc",
+ 		.of_match_table = fastrpc_rpmsg_of_match,
++		.suppress_bind_attrs = true,
+ 	},
+ };
+ 
 diff --git a/drivers/misc/thinksmart-listener.h b/drivers/misc/thinksmart-listener.h
 new file mode 100644
-index 0000000..343e64a
+index 000000000..343e64a58
 --- /dev/null
 +++ b/drivers/misc/thinksmart-listener.h
 @@ -0,0 +1,25 @@
