@@ -13,6 +13,50 @@ Verify the partition layout against the table below and the image files against
 `SHA256SUMS` before writing. Stop on any mismatch. If needed, add
 `--loader=/private/programmer.bin` to the `edl` commands.
 
+### On a Mac
+
+You can follow this guide on a Mac with [Homebrew](https://brew.sh). It was done once, on one device: a backup, the firmware
+and a clean installation of Agile Alpaca 5, with an Apple M5 Pro, macOS 27.0.1, Python 3.12 and edl commit `2ce7cf2`.
+
+Not tried on a Mac: an Intel model, and taking the firmware from Lenovo's stock package. In this installation it came from the
+[vendor image of an older build](building.md#reuse-a-mixed-profile-vendor-image) on the same device.
+
+Install the tools, and edl in its own directory:
+
+```sh
+brew install libusb python@3.12 e2fsprogs mtools coreutils findutils
+git clone --recurse-submodules https://github.com/bkerler/edl ~/edl
+"$(brew --prefix)/bin/python3.12" -m venv ~/edl/venv
+grep -viE '^(capstone|keystone-engine)' ~/edl/requirements.txt > ~/edl/requirements-mac.txt
+~/edl/venv/bin/pip install -r ~/edl/requirements-mac.txt
+```
+
+`capstone` and `keystone-engine` are optional and not needed here. edl commit `2ce7cf2` stops at the start with
+`NameError: name 'ModuleType' is not defined` ([issue 848](https://github.com/bkerler/edl/issues/848)). If you see that, add
+the missing import:
+
+```sh
+perl -pi -e 's/^import sys$/import sys\nfrom types import ModuleType/' ~/edl/edlclient/Library/Connection/seriallib.py
+```
+
+The scripts in this repository need the GNU versions of some commands. Run this in every new Terminal window; it also makes
+`edl` work as it is written in this guide:
+
+```sh
+p=$(brew --prefix)/opt
+export PATH="$p/coreutils/libexec/gnubin:$p/findutils/libexec/gnubin:$p/e2fsprogs/sbin:$p/e2fsprogs/bin:$p/python@3.12/libexec/bin:$PATH"
+edl() { ~/edl/venv/bin/python ~/edl/edl.py "$@"; }
+```
+
+Good to know:
+
+- Put the checkout in a directory without spaces in its path; a path with spaces was not tried.
+- Keep the Mac on its charger, awake (`caffeinate -dims` in another window) and open while you write.
+- The device does not show up in Finder. `edl printgpt` shows whether the Mac sees it.
+- If the connection drops, edl may repeat `No such device` without stopping. Press Ctrl+C, put the device in EDL again and repeat
+  the partition that was not finished.
+- `edl reset` ends with `USBError(5, 'Input/Output Error')`, because the device leaves the bus. That is normal.
+
 ### Entering EDL
 
 If the device is already running this port with USB debugging enabled:
@@ -65,7 +109,8 @@ The images hold no firmware of Lenovo or Qualcomm that cannot be shared. Without
 Wi-Fi, Bluetooth or hardware video, so add it **before** the first start of these images. It stays there with every
 later update; an update refuses to install when it is missing or damaged.
 
-You need Linux with `python3`, `e2fsprogs` and `mtools`, a checkout of this repository, and two files that you get yourself:
+You need Linux or [a Mac](#on-a-mac) with `python3`, `e2fsprogs` and `mtools`, a checkout of this repository, and two files
+that you get yourself:
 
 - Lenovo's stock package `CD-18781Y.200628.084.zip` for this model (SHA-256:
   `4356762c02e6d74ee4bb0ef83c9e4dba910453bb5f14fa3ac9ed321ec4bfa686`). It has every file that is needed, whatever
